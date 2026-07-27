@@ -1,0 +1,576 @@
+/* Drag-and-drop move/copy */
+
+body.wd-file-drag {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.wd-file-drag .file-row,
+body.wd-file-drag .file-card,
+body.wd-file-drag .wd-tree-item-btn {
+  cursor: grabbing;
+}
+
+.wd-drag-source {
+  opacity: 0.42;
+}
+
+/* Don't keep the selection ring on ghosted items — whole set should look the same. */
+.file-row.wd-drag-source.selected,
+.file-card.wd-drag-source.selected {
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+
+/* —— Drag ghost: file stack + caption (no native duplicate) —— */
+.wd-drag-float {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1300;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-999px, -999px);
+  filter: drop-shadow(0 8px 20px color-mix(in srgb, #000 32%, transparent));
+}
+
+.wd-drag-float-stack {
+  position: relative;
+  width: 46px;
+  height: 52px;
+}
+
+.wd-drag-float.is-single .wd-drag-float-stack {
+  width: 40px;
+  height: 46px;
+}
+
+.wd-drag-float-card {
+  position: absolute;
+  width: 38px;
+  height: 44px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--g1-color) 97%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: 0 3px 10px color-mix(in srgb, #000 14%, transparent);
+}
+
+.wd-drag-float.is-single .wd-drag-float-card {
+  width: 36px;
+  height: 42px;
+}
+
+.wd-drag-float-card-0 {
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g1-color) 99%, white),
+    color-mix(in srgb, var(--accent2) 10%, var(--g1-color))
+  );
+}
+
+.wd-drag-float-card-0 .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.wd-drag-float.is-multi .wd-drag-float-card-1 {
+  left: 5px;
+  top: 5px;
+  z-index: 2;
+  opacity: 0.82;
+  transform: rotate(4deg);
+}
+
+.wd-drag-float.is-multi .wd-drag-float-card-2 {
+  left: 10px;
+  top: 9px;
+  z-index: 1;
+  opacity: 0.55;
+  transform: rotate(8deg);
+}
+
+.wd-drag-float-badge {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  z-index: 4;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px color-mix(in srgb, #000 22%, transparent);
+}
+
+.wd-drag-float-caption {
+  max-width: 96px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--g1-color) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg-color) 12%, transparent);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+}
+
+.wd-drag-float-caption-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+  /* Exact 2 lines — padding on parent must not peek a 3rd line */
+  max-height: calc(1.25em * 2);
+}
+
+/* —— Drop hint (bottom toast) —— */
+.wd-drop-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(8px);
+  z-index: 1290;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--g1-color) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.18s ease;
+}
+
+.wd-drop-hint-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.wd-drop-hint-invalid {
+  border-color: color-mix(in srgb, #e53935 50%, transparent);
+}
+
+.wd-drop-hint-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.wd-drop-hint-text {
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: min(80vw, 400px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* —— Passive drop hints (valid + blocked) —— */
+body.wd-file-drag .list-container .file-row.dir.wd-drop-zone-ready,
+body.wd-file-drag .list-container .file-card.dir.wd-drop-zone-ready,
+body.wd-file-drag .wd-tree-item-label.wd-drop-zone-ready {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent2) 6%, transparent);
+}
+
+body.wd-file-drag .list-container .file-card.dir.back-row.wd-drop-zone-ready {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent) !important;
+}
+
+body.wd-file-drag .list-container .file-row.dir.wd-drop-zone-blocked,
+body.wd-file-drag .list-container .file-card.dir.wd-drop-zone-blocked,
+body.wd-file-drag .wd-tree-item-label.wd-drop-zone-blocked {
+  opacity: 0.72;
+  filter: saturate(0.88);
+  border-color: color-mix(in srgb, #e53935 32%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e53935 22%, transparent);
+  background: color-mix(in srgb, #e53935 5%, transparent);
+  cursor: not-allowed;
+}
+
+/* —— Active drop target —— */
+.wd-drop-ring {
+  position: fixed;
+  z-index: 1280;
+  pointer-events: none;
+  border-radius: 10px;
+  display: none;
+  box-sizing: border-box;
+  transition: top 0.06s ease, left 0.06s ease, width 0.06s ease, height 0.06s ease;
+}
+
+.wd-drop-ring-active {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent2) 14%, transparent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent),
+    inset 0 0 20px color-mix(in srgb, var(--accent) 10%, transparent);
+  animation: wd-drop-ring-glow 1.1s ease-in-out infinite;
+}
+
+.wd-drop-ring-tree.wd-drop-ring-active {
+  border: none;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent2) 16%, transparent) 0%, transparent 72%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
+    4px 0 12px color-mix(in srgb, var(--accent) 12%, transparent);
+  animation: none;
+}
+
+.wd-drop-ring-invalid {
+  border: 2px dashed #e53935;
+  background: color-mix(in srgb, #e53935 10%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, #e53935 22%, transparent);
+  animation: none;
+}
+
+.wd-drop-ring-tree.wd-drop-ring-invalid {
+  border: none;
+  border-left: 3px dashed #e53935;
+}
+
+@keyframes wd-drop-ring-glow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent),
+      inset 0 0 16px color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--accent) 36%, transparent),
+      inset 0 0 22px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+}
+
+.file-row.wd-drop-active,
+.file-card.wd-drop-active,
+.wd-tree-item-label.wd-drop-active {
+  border-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent2) 12%, var(--g1-color)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+  z-index: 2;
+  position: relative;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.file-card.back-row.wd-drop-active,
+.file-row.back-row.wd-drop-active {
+  border-color: var(--accent) !important;
+}
+
+.file-row.wd-drop-invalid,
+.file-card.wd-drop-invalid,
+.wd-tree-item-label.wd-drop-invalid {
+  border-color: #e53935 !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #e53935 40%, transparent) !important;
+  background: color-mix(in srgb, #e53935 10%, transparent) !important;
+  opacity: 0.92 !important;
+  filter: none !important;
+  cursor: not-allowed;
+}
+
+.wd-tree-item-label.wd-drop-active .wd-tree-item-name::after {
+  content: ' →';
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.wd-tree-item-btn.wd-drag-source {
+  opacity: 0.55;
+}
+
+.wd-tree-item-btn.wd-drag-source .wd-tree-item-label {
+  opacity: 0.65;
+}
+
+/* —— Transfer sheet (bottom dialog) —— */
+dialog.transfer-sheet {
+  z-index: 1250;
+}
+
+.transfer-sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 10px;
+  overflow: hidden;
+}
+
+.transfer-sheet-dest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  flex: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent2) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+}
+
+.transfer-sheet-dest-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.transfer-sheet-dest-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.transfer-sheet-dest-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+
+.transfer-sheet-dest-path {
+  font-size: 0.75rem;
+  opacity: 0.65;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-sheet-segment {
+  flex: none;
+  width: 100%;
+}
+
+.transfer-sheet-segment-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg-color) 6%, var(--g2-color));
+  border: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.transfer-sheet-segment-track:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.transfer-sheet-segment-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 9px;
+  border-bottom-right-radius: 20px;
+  border-top-right-radius: 20px;
+  background: var(--g1-color);
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--fg-color) 14%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.transfer-sheet-segment-track.is-copy .transfer-sheet-segment-pill {
+  transform: translateX(100%);
+  border-bottom-left-radius: 20px;
+  border-top-left-radius: 20px;
+}
+
+.transfer-sheet-segment-btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 9px;
+  opacity: 0.55;
+  transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.transfer-sheet-segment-btn.is-active {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.transfer-sheet-segment-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.transfer-sheet-segment-track.is-disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.transfer-sheet-segment-track.is-disabled .transfer-sheet-segment-btn {
+  pointer-events: none;
+}
+
+.transfer-sheet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 35%, transparent);
+}
+
+.transfer-sheet-item {
+  border-bottom: 1px solid color-mix(in srgb, var(--fg-color) 6%, transparent);
+}
+
+.transfer-sheet-item:last-child {
+  border-bottom: none;
+}
+
+.transfer-sheet-item.is-excluded {
+  opacity: 0.42;
+}
+
+.transfer-sheet-item.is-excluded .transfer-sheet-item-name {
+  text-decoration: line-through;
+}
+
+.transfer-sheet-item-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.transfer-sheet-check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.transfer-sheet-item-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.transfer-sheet-item-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.transfer-sheet-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-align: start;
+}
+
+.transfer-sheet-item-meta {
+  flex: none;
+  max-width: 42%;
+  font-size: 0.78rem;
+  opacity: 0.62;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-sheet-item-meta:empty {
+  display: none;
+}
+
+.transfer-sheet-item-issue {
+  width: 100%;
+  flex-basis: 100%;
+  padding-left: calc(18px + 10px + 22px + 10px);
+  font-size: 0.75rem;
+  color: #e53935;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-sheet-footer {
+  flex: none;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  background: color-mix(in srgb, var(--g1-color) 92%, transparent);
+}
+
+@media (max-width: 800px) {
+  .transfer-sheet-footer {
+    padding-bottom: 36px;
+  }
+}
+
+.transfer-sheet-submit {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.transfer-sheet-submit:disabled,
+.transfer-sheet-header-actions .transfer-sheet-apply:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}

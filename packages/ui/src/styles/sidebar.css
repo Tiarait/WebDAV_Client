@@ -1,0 +1,1578 @@
+@import url("./icons.css");
+/* Sidebar layout and transitions */
+:root {
+  --sd-width-icons: 72px;
+  --sd-width-expanded: 280px;
+  --sd-width-min: 200px;
+  --sd-width-max: 400px;
+  --sd-backdrop: color-mix(in srgb, var(--accent2) 35%, transparent);
+}
+
+.wd-shell {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+.wd-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* Scrollport is .wd-content-body (listing + settings). */
+  overflow: hidden;
+  background: linear-gradient(180deg, 
+    color-mix(in srgb, var(--bg-color) 96%, transparent) 0%, 
+    color-mix(in srgb, var(--bg-color) 100%, transparent) 100%);
+}
+
+.wd-content-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg-color) 38%, transparent) transparent;
+}
+
+.wd-content-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.wd-content-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wd-content-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-color) 28%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.wd-content-body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg-color) 48%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+
+/* Dual pane: two BrowsePane columns + mid action strip */
+.wd-content-body:has(.wd-panes) {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.table-wrap:has(.wd-panes) {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+.wd-panes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  height: 100%;
+  overflow: hidden;
+}
+.wd-panes.dual {
+  display: grid;
+  grid-template-columns: minmax(0, var(--pane-a-pct, 50%)) 40px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  transition: grid-template-columns 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.wd-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.wd-panes.dual .wd-pane {
+  flex: none;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  transition: opacity 200ms ease;
+}
+.wd-panes.dual.resizing {
+  transition: none;
+}
+.wd-panes.dual.resizing .wd-pane,
+.wd-panes.dual.resizing .wd-pane-mid {
+  transition: none;
+}
+/* Compact: one pane + mid on the right (mid must not jump L/R with focus). */
+.wd-panes.dual.compact {
+  grid-template-columns: minmax(0, 1fr) 40px;
+  grid-template-areas: 'pane mid';
+}
+.wd-panes.dual.compact .wd-pane {
+  grid-area: pane;
+}
+.wd-panes.dual.compact .wd-pane-mid {
+  grid-area: mid;
+}
+.wd-panes.dual.hide-a:not(.compact) {
+  grid-template-columns: 0px 40px minmax(0, 1fr);
+}
+.wd-panes.dual.hide-b:not(.compact) {
+  grid-template-columns: minmax(0, 1fr) 40px 0px;
+}
+.wd-panes.dual.hide-a .wd-pane[data-pane='a'],
+.wd-panes.dual.hide-b .wd-pane[data-pane='b'] {
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.wd-panes.dual.compact.hide-a .wd-pane[data-pane='a'],
+.wd-panes.dual.compact.hide-b .wd-pane[data-pane='b'] {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Mid strip: = menu · grip · collapse */
+.wd-pane-mid {
+  position: relative;
+  width: 40px;
+  min-width: 40px;
+  align-self: stretch;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  padding: 10px 0;
+  box-sizing: border-box;
+  border-inline: 1px solid var(--border-color, var(--panel-border));
+  background: color-mix(in srgb, var(--g1-color) calc(var(--toolbar-opacity, 100) * 1%), transparent);
+}
+.wd-pane-mid-top,
+.wd-pane-mid-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.wd-pane-mid-center {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.wd-pane-mid-btn {
+  appearance: none;
+  border: 1px solid var(--border-color, var(--panel-border));
+  background: color-mix(in srgb, var(--g1-color) 92%, transparent);
+  color: var(--fg-color);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+@media (hover: hover) {
+  .wd-pane-mid-btn:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent2) 12%, transparent);
+  }
+}
+.wd-pane-mid-btn:active {
+  background: color-mix(in srgb, var(--accent2) 18%, transparent);
+}
+.wd-pane-mid-btn.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent2) 14%, transparent);
+}
+.wd-pane-mid-sym {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.92;
+}
+.wd-pane-mid-eq .wd-pane-mid-sym {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.wd-pane-mid-collapse .wd-pane-mid-sym {
+  font-size: 1.05rem;
+}
+.wd-pane-mid-grip {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 28px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  padding: 0;
+  touch-action: none;
+}
+.wd-pane-mid-grip-bar {
+  width: 3px;
+  height: 28px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-color) 28%, transparent);
+  transition: background 140ms ease;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .wd-pane-mid-grip:hover .wd-pane-mid-grip-bar {
+    background: color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+}
+.wd-panes.resizing .wd-pane-mid-grip-bar {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.wd-pane-mid-menu {
+  min-width: 0;
+  width: max-content;
+}
+.wd-pane-mid-menu > ul {
+  padding: 4px 0;
+}
+.wd-pane-mid-menu li.menu-toolbar {
+  padding: 4px 8px;
+  min-height: 0;
+}
+.wd-pane-mid-menu .menu-toolbar-inner {
+  justify-content: center;
+  gap: 2px;
+}
+.wd-pane-mid-menu .menu-toolbar-btn {
+  width: 32px;
+  height: 28px;
+}
+.wd-pane-mid-menu .menu-toolbar-btn[data-icon]::before {
+  width: 16px;
+  height: 16px;
+}
+.wd-pane-mid-menu li.menu-separator {
+  margin: 2px 0;
+}
+.wd-pane-mid-menu li[role='menuitemcheckbox'] {
+  position: relative;
+  padding-right: 40px;
+  min-height: 32px;
+}
+/* Always-visible checkbox affordance (empty / checked). */
+.wd-pane-mid-menu li[role='menuitemcheckbox']::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  border: 1.5px solid color-mix(in srgb, var(--fg-color) 42%, transparent);
+  border-radius: 4px;
+  background: transparent;
+}
+.wd-pane-mid-menu li[role='menuitemcheckbox'].checked::after {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='20,6 9,17 4,12'/></svg>");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 11px;
+}
+body.wd-pane-resizing,
+body.wd-pane-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.wd-pane-resize-tip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, var(--panel-border));
+  background: color-mix(in srgb, var(--bg-color) 94%, transparent);
+  color: var(--fg-color);
+  font: inherit;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 14px color-mix(in srgb, #000 14%, transparent);
+  white-space: nowrap;
+  transform: translate(-50%, 10px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.wd-pane .wd-toolbar {
+  flex: 0 0 auto;
+}
+.wd-pane .list-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg-color) 38%, transparent) transparent;
+}
+.wd-pane-status {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 22px;
+  padding: 0 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color, var(--panel-border)) 85%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--g1-color) 55%, transparent) 0%,
+    color-mix(in srgb, var(--g1-color) 78%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: color-mix(in srgb, var(--fg-color) 72%, transparent);
+  font-size: 0.7rem;
+  font-weight: 450;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  z-index: 1;
+  text-align: right;
+}
+.wd-pane.focused .wd-pane-status {
+  color: color-mix(in srgb, var(--fg-color) 88%, transparent);
+  border-top-color: color-mix(in srgb, var(--accent) 28%, var(--border-color, var(--panel-border)));
+}
+.wd-pane-status-text {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+.wd-pane .list-container::-webkit-scrollbar {
+  width: 10px;
+}
+.wd-pane .list-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+.wd-pane .list-container::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-color) 28%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.wd-pane .list-container::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg-color) 48%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+.wd-pane.wd-drop-zone-ready {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: -4px;
+}
+.wd-pane.wd-drop-zone-blocked {
+  outline: 2px dashed color-mix(in srgb, #c44 50%, transparent);
+  outline-offset: -4px;
+}
+
+@media (max-width: 900px) {
+  .wd-panes.dual {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: unset;
+    grid-template-areas: unset;
+    transition: none;
+  }
+  .wd-panes.dual .wd-pane {
+    flex: 1 1 40%;
+    width: auto !important;
+    min-height: 0;
+    opacity: 1;
+    grid-area: unset;
+  }
+  .wd-panes.dual.hide-a .wd-pane[data-pane='a'],
+  .wd-panes.dual.hide-b .wd-pane[data-pane='b'] {
+    flex: 0 0 0 !important;
+    height: 0 !important;
+    min-height: 0;
+    width: auto !important;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+    display: none;
+  }
+  .wd-panes.dual.hide-a .wd-pane[data-pane='b'],
+  .wd-panes.dual.hide-b .wd-pane[data-pane='a'] {
+    flex: 1 1 auto;
+    display: flex;
+  }
+  /* Pin mid to top when only one pane is shown (DOM order would put it under A / over B). */
+  .wd-panes.dual.compact .wd-pane-mid,
+  .wd-panes.dual.hide-a .wd-pane-mid,
+  .wd-panes.dual.hide-b .wd-pane-mid {
+    order: -1;
+  }
+  .wd-pane-mid {
+    flex: 0 0 36px;
+    width: auto;
+    min-width: 0;
+    height: 36px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 8px;
+    border-inline: none;
+    border-block: 1px solid var(--border-color, var(--panel-border));
+    grid-area: unset;
+  }
+  .wd-pane-mid-top,
+  .wd-pane-mid-bottom {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .wd-pane-mid-center {
+    flex: 1 1 auto;
+  }
+  .wd-pane-mid-grip {
+    width: 40px;
+    height: 28px;
+    cursor: row-resize;
+  }
+  .wd-pane-mid-grip-bar {
+    width: 28px;
+    height: 3px;
+  }
+}
+
+.wd-sidebar {
+  position: fixed;
+  top: 56px;
+  left: 0;
+  height: calc(100vh - 86px);
+  width: var(--sd-width-icons);
+  background: var(--sidebar-bg, var(--g1-color));
+  color: var(--fg-color);
+  border-right: 1px solid var(--panel-border);
+  transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  padding: 16px 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  display: flex;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  flex-direction: column;
+  text-align: left;
+}
+
+@media screen and (min-width: 801px) {
+  .wd-content {
+    margin-left: var(--sd-width-icons);
+    transition: margin-left 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.sidebar-expanded .wd-content {
+    margin-left: var(--sd-width-expanded);
+  }
+  .wd-content {
+    position: relative;
+    z-index: 1;
+  }
+  /* Keep sidebar edge above content so border-right stays visible. */
+  .wd-sidebar {
+    z-index: 2;
+  }
+}
+
+/* Resize handle for desktop sidebar - only visible when expanded */
+.sd-resize-handle {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 8px;
+  height: 100%;
+  opacity: 0.6;
+  background: transparent;
+  cursor: ew-resize;
+  z-index: 1001;
+  transition: background 140ms ease;
+}
+.sd-resize-handle:hover,
+.sd-resize-handle:active {
+  background: var(--accent);
+}
+@media screen and (min-width: 801px) {
+  body.sidebar-expanded .sd-resize-handle { display: block; }
+}
+
+.sidebar-open .wd-sidebar,
+body.sidebar-pinned .wd-sidebar {
+  transform: translateX(0);
+}
+
+.sd-backdrop {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+  z-index: 999;
+}
+
+/* Mobile: show backdrop when sidebar opens */
+@media screen and (max-width: 800px) {
+  .sidebar-open .sd-backdrop {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Desktop: no backdrop needed */
+@media screen and (min-width: 801px) {
+  .sd-backdrop {
+    display: none;
+  }
+  
+  /* Disable CSS transition during resize for better performance */
+  body.resizing .wd-sidebar {
+    transition: none;
+  }
+  body.resizing .wd-content {
+    transition: none;
+  }
+}
+
+.sd-nav { 
+  display: block; 
+  padding: 0; 
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+}
+
+.sd-nav-section {
+  padding: 8px 8px 4px;
+}
+
+.sd-nav-hidden {
+  display: none !important;
+}
+
+.sd-nav-sep {
+  height: 1px;
+  margin: 6px 0px;
+  background: var(--border-color, var(--panel-border));
+}
+
+.sd-nav-external {
+  padding-bottom: 6px;
+}
+
+.sd-servers-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  margin-bottom: 6px !important;
+}
+
+.sd-servers-empty {
+  padding: 10px 12px;
+  font-size: .82rem;
+  color: var(--g3-color);
+  line-height: 1.4;
+  text-align: start;
+  text-wrap-mode: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-server-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 3px !important;
+  border-radius: 10px;
+  transition: background .12s ease;
+  min-height: 52px;
+  border: 1px solid transparent;
+}
+
+.sd-server-row:hover {
+  background: color-mix(in srgb, var(--fg-color) 4%, transparent);
+}
+
+.sd-server-drag {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0px;
+  height: 36px;
+  margin-left: 2px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--g3-color);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity .15s ease, color .15s ease, background .15s ease;
+}
+
+.sd-server-row:hover .sd-server-drag,
+.sd-servers-dragging .sd-server-drag {
+  opacity: .55;
+}
+
+.sd-server-row:hover .sd-server-drag {
+  width: 22px;
+  opacity: 1 !important;
+  color: var(--fg-color);
+  background: color-mix(in srgb, var(--fg-color) 8%, transparent);
+}
+
+.sd-server-drag:active {
+  cursor: grabbing;
+}
+
+.sd-nav .sd-server-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  /* Match .sd-nav button inset so cloud icon lines up with Folders / Settings. */
+  gap: 14px;
+  padding: 0 6px 0 12px;
+  min-height: 50px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background .15s ease, border-color .15s ease;
+}
+
+.sd-server-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: .85;
+}
+
+.sd-server-row:has(.sd-server-item.active) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.sd-server-item.active .sd-server-label {
+  font-weight: 600;
+}
+
+.sd-server-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding-right: 4px;
+}
+
+button.sd-server-menu.preview-header-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-right: 4px;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: .65;
+  transition: opacity .15s ease, background .15s ease;
+}
+
+.sd-server-row:hover .sd-server-menu,
+.sd-server-row:focus-within .sd-server-menu {
+  opacity: 1;
+}
+
+.sd-server-menu:hover {
+  background: color-mix(in srgb, var(--accent2) 10%, transparent);
+}
+
+.sd-nav .sd-nav-tree.active,
+.sd-nav .sd-nav-tags.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  font-weight: 600;
+}
+
+.sd-nav .sd-nav-tags.active.tagged[data-icon]::before {
+  background-color: var(--item-tag-color);
+}
+
+/* Server switch pending (like listing nav-pending) */
+.sd-nav.sd-nav-pending {
+  pointer-events: none;
+  user-select: none;
+}
+
+.sd-nav.sd-nav-pending .nav-target {
+  pointer-events: auto;
+}
+
+.sd-nav.sd-nav-pending .sd-server-row,
+.sd-nav.sd-nav-pending .sd-nav-builtin button {
+  opacity: 0.42;
+  transition: opacity 0.15s ease;
+}
+
+.sd-nav.sd-nav-pending .sd-server-row.nav-target,
+.sd-nav.sd-nav-pending .sd-nav-tree.nav-target {
+  opacity: 1;
+}
+
+.sd-server-icon.nav-loading {
+  color: var(--accent);
+  container-type: size;
+}
+
+.sd-server-icon.nav-loading::before,
+.sd-nav button.nav-loading[data-icon]::before {
+  -webkit-mask: none;
+  mask: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-top-color: var(--accent);
+  animation: sd-nav-spin 0.65s linear infinite;
+}
+
+@keyframes sd-nav-spin {
+  to { transform: rotate(360deg); }
+}
+
+.sd-server-actions .sd-server-action {
+  width: 40px;
+  height: 40px;
+  padding: 0 !important;
+  justify-content: center !important;
+  opacity: .7;
+}
+
+.sd-server-action:hover {
+  opacity: 1;
+}
+
+.sd-server-row.sd-server-floating,
+.sd-pin-row.sd-pin-floating {
+  position: fixed;
+  z-index: 5000;
+  pointer-events: none;
+  margin: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  text-align: start;
+  color: var(--fg-color);
+  background: var(--g1-color);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--g2-color));
+  border-radius: 10px;
+  box-shadow:
+    0 2px 4px color-mix(in srgb, #000 10%, transparent),
+    0 10px 28px color-mix(in srgb, #000 28%, transparent);
+  opacity: 0.98;
+}
+
+/* Reparented to body — re-apply layout that normally lives under .sd-nav */
+.sd-server-row.sd-server-floating .sd-server-drag,
+.sd-pin-row.sd-pin-floating .sd-pin-drag {
+  width: 22px;
+  height: 36px;
+  opacity: 1;
+  color: var(--fg-color);
+  background: color-mix(in srgb, var(--fg-color) 10%, transparent);
+  flex: none;
+}
+
+.sd-server-row.sd-server-floating .sd-server-menu,
+.sd-pin-row.sd-pin-floating .sd-server-menu {
+  display: none;
+}
+
+.sd-server-row.sd-server-floating .sd-server-item,
+.sd-pin-row.sd-pin-floating .sd-server-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 10px 0 8px;
+  min-height: 50px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.sd-server-row.sd-server-floating .sd-server-icon,
+.sd-pin-row.sd-pin-floating .sd-server-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.9;
+  color: var(--fg-color);
+}
+
+.sd-server-row.sd-server-floating .sd-server-label,
+.sd-pin-row.sd-pin-floating .sd-server-label {
+  font-weight: 600;
+  color: var(--fg-color);
+}
+
+.sd-server-row.sd-server-floating .sd-server-icon-wrap,
+.sd-pin-row.sd-pin-floating .sd-server-icon-wrap {
+  flex: none;
+}
+
+.sd-server-placeholder {
+  height: 44px;
+  margin: 0 4px 3px 28px;
+  border-radius: 10px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  list-style: none;
+}
+
+.sd-servers-dragging .sd-server-row:not(.sd-server-floating) {
+  transition: transform .12s ease;
+}
+
+.sd-server-item.active .sd-server-icon {
+  opacity: 1;
+}
+
+.sd-server-row.sd-server-wdavfs .sd-server-icon {
+  color: var(--accent-color, #3b82f6);
+}
+
+.sd-server-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sd-server-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .88rem;
+  font-weight: 500;
+}
+
+.sd-server-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .72rem;
+  color: var(--g3-color);
+}
+
+
+@media screen and (min-width: 800px) {
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-drag,
+  .wd-sidebar:not(.sidebar-expanded) .sd-pin-drag,
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-actions,
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-host,
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-text,
+  .wd-sidebar:not(.sidebar-expanded) .sd-servers-empty,
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-menu,
+  .wd-sidebar:not(.sidebar-expanded) .sd-nav-add-btn span {
+    display: none !important;
+  }
+}
+
+.sd-nav-add-btn {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 0 16px 0 12px;
+  min-height: 50px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 35%, var(--panel-border));
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 500;
+  line-height: 1;
+  text-align: left;
+}
+
+.sd-nav-add-btn:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.sd-nav-add-btn[data-icon]::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+}
+
+/* Desktop icon-rail only — mobile drawer always shows labels + full-width rows. */
+@media screen and (min-width: 801px) {
+  .wd-sidebar:not(.sidebar-expanded) .sd-nav-add-btn {
+    font-size: 0;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
+
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-row {
+    flex-direction: row;
+    align-items: center;
+    width: 48px;
+  }
+
+  .wd-sidebar:not(.sidebar-expanded) .sd-server-item {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+@media (hover: none) {
+  .sd-server-drag,
+  .sd-server-actions {
+    opacity: 1;
+  }
+}
+
+.sd-nav ul { list-style: none; margin: 0; padding: 0; }
+.sd-nav li { margin: 0; }
+
+.sd-nav ul:empty {
+  display: none;
+}
+
+/* Mobile navigation improvements */
+@media screen and (max-width: 800px) {
+  .sd-nav button {
+    font-size: 1rem;
+    padding: 0 16px 0 12px;
+    min-height: 48px;
+    height: 48px;
+    gap: 12px;
+    line-height: 1;
+    width: 100%;
+  }
+
+  .sd-nav button[data-icon]::before {
+    width: 20px;
+    height: 20px;
+  }
+
+  .sd-nav li {
+    margin-bottom: 2px;
+    width: 100%;
+  }
+
+  .sd-nav .sd-server-item {
+    padding: 0 6px 0 12px;
+    min-height: 48px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .sd-server-icon {
+    width: 20px;
+    height: 20px;
+    align-self: center;
+  }
+
+  .sd-nav-add-btn {
+    width: 100%;
+    margin: 0;
+    justify-content: flex-start;
+    padding: 0 16px 0 12px;
+    min-height: 48px;
+    gap: 12px;
+  }
+
+  .sd-nav-add-btn[data-icon]::before {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Settings: same list layout as Folders / Tags when expanded. */
+  .wd-sidebar .sd-settings-nav ul {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .wd-sidebar .sd-settings-nav li {
+    width: 100%;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .wd-sidebar .sd-settings-nav button {
+    width: 100%;
+    text-indent: 0;
+    padding: 0 16px 0 12px;
+    justify-content: flex-start;
+    height: 48px;
+  }
+
+  .wd-sidebar .sd-tree-back {
+    height: 48px;
+    font-size: 1rem;
+    gap: 12px;
+  }
+
+  .wd-sidebar .sd-tree-refresh {
+    width: 48px;
+    height: 48px;
+  }
+
+  .wd-sidebar .sd-tree-back[data-icon]::before,
+  .wd-sidebar .sd-tree-refresh[data-icon]::before {
+    width: 20px;
+    height: 20px;
+  }
+}
+.sd-nav button {
+  font-size: 0.95rem;
+  line-height: 1;
+  width: 100%;
+  height: 50px;
+  text-align: left;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  /* Vertical centering via flex — avoid top/bottom padding (shifts text up vs icons). */
+  padding: 0 16px 0 12px;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1), 
+              transform 140ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 180ms ease;
+  white-space: nowrap;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: flex-start;
+}
+.sd-nav button[data-icon]::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+  flex-shrink: 0;
+}
+
+.sd-pins-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  margin-bottom: 6px !important;
+}
+
+.sd-server-icon-wrap {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.sd-server-icon-wrap .sd-server-icon,
+.sd-server-icon-wrap .sd-pin-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.sd-nav-pin.tagged .sd-pin-icon,
+.sd-nav-pin.tagged .sd-server-icon {
+  --icon-color: var(--item-tag-color);
+  color: var(--item-tag-color);
+}
+
+.sd-server-color-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--server-color, var(--accent));
+  border: 1.5px solid var(--sidebar-bg, var(--g1-color));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--server-color, var(--accent)) 35%, transparent);
+  pointer-events: none;
+}
+
+.sd-pins-dragging .sd-server-drag {
+  opacity: .55;
+}
+
+.sd-pin-placeholder {
+  height: 44px;
+  margin: 0 4px 3px 28px;
+  border-radius: 10px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  list-style: none;
+}
+
+.inline-menu li.sd-tag-filter-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 12px !important;
+}
+
+.inline-menu li.sd-tag-filter-item::before {
+  display: none !important;
+}
+
+.sd-tag-filter-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.sd-tag-filter-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.sd-tag-filter-count {
+  font-size: 0.8rem;
+  color: var(--g3-color);
+  margin-right: 4px;
+}
+.sd-server-row:hover, .sd-nav button:hover,
+.sd-tree-back:hover, .sd-tree-refresh:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent2) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, transparent);
+}
+:root[data-theme="dark"] .sd-nav button:hover,
+:root[data-theme="dark"] .sd-server-row:hover,
+:root[data-theme="dark"] .sd-tree-back:hover,
+:root[data-theme="dark"] .sd-tree-refresh:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent2) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.sd-nav button:active,
+.sd-tree-back:active,
+.sd-tree-refresh:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.sd-nav button:focus-visible,
+.sd-tree-back:focus-visible,
+.sd-tree-refresh:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Icon-only mode (desktop rail): hide text, center icons */
+@media screen and (min-width: 801px) {
+  .wd-sidebar:not(.sidebar-expanded) .sd-nav h3 {
+    opacity: 0;
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .sd-nav button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 50px;
+    height: 50px;
+    text-indent: -9999px;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .sd-nav button .sd-server-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .sd-nav button[data-icon]::before {
+    position: static;
+    transform: none;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .sd-tree-actions {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .sd-tree-back {
+    flex: none;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    text-indent: -9999px;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .sd-tree-back[data-icon]::before {
+    text-indent: 0;
+  }
+}
+
+.sd-tree-top {
+  flex-shrink: 0;
+}
+.sd-tree-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sd-tree-back {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
+  line-height: 1;
+  height: 50px;
+  text-align: left;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0 16px 0 12px;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 140ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 180ms ease;
+  white-space: nowrap;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: flex-start;
+}
+.sd-tree-refresh {
+  flex: none;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 140ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 180ms ease;
+}
+.sd-tree-back[data-icon]::before,
+.sd-tree-refresh[data-icon]::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+  flex-shrink: 0;
+}
+.sd-tree-refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sd-tree-refresh.nav-loading::before {
+  -webkit-mask: none;
+  mask: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-top-color: var(--accent);
+  animation: sd-nav-spin 0.65s linear infinite;
+}
+
+/* Sidebar expanded state */
+body.sidebar-expanded .wd-sidebar {
+  width: var(--sd-width-expanded);
+}
+body.sidebar-expanded .wd-sidebar .sd-nav button {
+  text-indent: 0;
+  padding: 0 16px 0 12px;
+}
+body.sidebar-expanded .wd-sidebar .sd-settings-nav button {
+  text-indent: 0;
+  padding: 0 16px 0 12px;
+}
+
+/* Tree replaces nav only when Folders mode is on (current DAV tree). */
+.sd-tree-container {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.wd-sidebar:not(.showing-tree) .sd-tree-container {
+  display: none !important;
+}
+/* When tree is visible, hide menu */
+.wd-sidebar.showing-tree .sd-nav {
+  display: none;
+}
+.wd-sidebar.showing-tree .sd-tree-container {
+  display: flex !important;
+  flex-direction: column;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  overflow: hidden;
+  flex: 1;
+  height: 100%;
+}
+.wd-sidebar.showing-tree .sd-tree-top {
+  flex-shrink: 0;
+}
+.wd-sidebar.showing-tree .wd-tree-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Settings: Back + sep + categories (same .sd-nav / .sd-nav-sep as main rail). */
+.sd-settings-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  box-sizing: border-box;
+}
+.sd-settings-nav {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0;
+}
+.sd-settings-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sd-settings-cat {
+  width: 100%;
+  text-align: start;
+}
+.sd-settings-cat.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  font-weight: 600;
+}
+
+/* About / credit pinned under settings categories */
+.sd-settings-container > .wd-brand-credit--rail {
+  flex-shrink: 0;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* Match .sd-nav-section + button row so collapse keeps the mark in place. */
+  padding: 8px 8px 12px;
+  border-top: 1px solid var(--border-color, var(--panel-border));
+  text-align: left;
+  color: color-mix(in srgb, var(--fg-color) 52%, transparent);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.wd-brand-credit--rail .wd-brand-credit-mark {
+  flex: none;
+  /* Same 50×50 cell as collapsed .sd-nav button — size never jumps. */
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: color-mix(in srgb, var(--fg-color) 70%, transparent);
+  background: color-mix(in srgb, var(--fg-color) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.wd-brand-credit--rail .wd-brand-credit-mark:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.wd-brand-credit--rail .wd-brand-credit-mark-letter {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.wd-brand-credit--rail .wd-brand-credit-rail-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 160ms ease;
+}
+
+.wd-brand-credit--rail .wd-brand-credit-rail-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--fg-color) 78%, transparent);
+  border-bottom: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-brand-credit--rail .wd-brand-credit-rail-meta {
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-brand-credit--rail .wd-brand-credit-rail-mail {
+  font-size: 0.68rem;
+  border-bottom: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+@media screen and (min-width: 801px) {
+  /*
+   * Collapsed: clip text only — mark stays 50×50 at the same left inset as
+   * Folders/Tags (section pad 8px), so it stays aligned while width animates.
+   */
+  .wd-sidebar:not(.sidebar-expanded) .sd-settings-container > .wd-brand-credit--rail {
+    gap: 0;
+  }
+  .wd-sidebar:not(.sidebar-expanded) .wd-brand-credit--rail .wd-brand-credit-rail-text {
+    flex: 0 0 0;
+    width: 0;
+    max-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* Mobile: overlay mode */
+@media screen and (max-width: 800px) {
+  .sd-server-drag {
+    width: 18px;
+  }
+  .wd-shell {
+    display: block;
+  }
+  .wd-sidebar {
+    position: fixed;
+    z-index: 1000;
+    top: 56px;
+    left: 0;
+    height: calc(100vh - 86px);
+    width: 80%;
+    max-width: 320px;
+    padding: 16px 0;
+    transform: translateX(-100%);
+    transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.sidebar-open .wd-sidebar {
+    transform: translateX(0);
+  }
+  .wd-content {
+    padding: 0;
+    margin-left: 0;
+  }
+}
+
+/* Keep icons visible on focus */
+/* Desktop icon-only: center icons */
+@media screen and (min-width: 801px) {
+  .wd-sidebar:not(.sidebar-pinned) .sd-nav button[data-icon]::before {
+    left: 50%;
+  }
+}
+
+/* Username display removed — see topbar user menu */
+
+/* Icon mappings centralized in icons.css */
+
+/* Optional pinned mode (any screen) */
+body.sidebar-pinned .sd-backdrop { display: none; }

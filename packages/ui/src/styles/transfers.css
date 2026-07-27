@@ -1,0 +1,794 @@
+/* MEGA-style floating transfer dock — flat, draggable, resizable */
+
+.wd-xfer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2099;
+  background: color-mix(in srgb, #000 38%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.wd-xfer-backdrop-enter-active,
+.wd-xfer-backdrop-leave-active {
+  transition: opacity 220ms ease;
+}
+
+.wd-xfer-backdrop-enter-from,
+.wd-xfer-backdrop-leave-to {
+  opacity: 0;
+}
+
+.wd-xfer {
+  --wd-xfer-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: fixed;
+  z-index: 2100;
+  display: flex;
+  flex-direction: column;
+  color: var(--fg-color);
+  background: var(--g1-color);
+  border: 1px solid var(--border-color, var(--panel-border));
+  border-radius: 14px;
+  box-shadow: 0 16px 40px color-mix(in srgb, #000 22%, transparent);
+  overflow: hidden;
+  user-select: none;
+  transition:
+    left 360ms var(--wd-xfer-ease),
+    top 360ms var(--wd-xfer-ease),
+    width 360ms var(--wd-xfer-ease),
+    height 360ms var(--wd-xfer-ease),
+    border-radius 320ms var(--wd-xfer-ease),
+    box-shadow 280ms ease;
+}
+
+.wd-xfer.is-interacting {
+  transition: none;
+}
+
+.wd-xfer-shell-enter-active {
+  transition:
+    opacity 240ms ease,
+    transform 320ms var(--wd-xfer-ease);
+}
+
+.wd-xfer-shell-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 220ms ease;
+}
+
+.wd-xfer-shell-enter-from {
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+}
+
+.wd-xfer-shell-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+
+.wd-xfer.mode-mini {
+  border-radius: 999px;
+  box-shadow: 0 10px 28px color-mix(in srgb, #000 20%, transparent);
+}
+
+.wd-xfer.mode-expanded {
+  border-radius: 16px;
+  box-shadow: 0 24px 56px color-mix(in srgb, #000 30%, transparent);
+}
+
+.wd-xfer-face {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Transition root must participate in flex height so the list can scroll. */
+.wd-xfer > .wd-xfer-face,
+.wd-xfer > .wd-xfer-mini {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wd-xfer-face-enter-active,
+.wd-xfer-face-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 280ms var(--wd-xfer-ease);
+}
+
+.wd-xfer-face-leave-active {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wd-xfer-face-enter-from {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.wd-xfer-face-leave-to {
+  opacity: 0;
+  transform: scale(1.03);
+}
+
+/* Resize edges + SW corner (keeps away from footer action buttons). */
+.wd-xfer-resize {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+
+.wd-xfer-resize-w {
+  top: 12px;
+  left: 0;
+  bottom: 16px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.wd-xfer-resize-s {
+  left: 16px;
+  right: 12px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.wd-xfer-resize-sw {
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nesw-resize;
+}
+
+.wd-xfer-resize-sw::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-left: 2px solid color-mix(in srgb, var(--fg-color) 28%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--fg-color) 28%, transparent);
+  border-radius: 0 0 0 2px;
+  transition: border-color 160ms ease;
+}
+
+.wd-xfer-resize-sw:hover::before,
+.wd-xfer.is-interacting .wd-xfer-resize-sw::before {
+  border-color: var(--accent);
+}
+
+/* Mini */
+.wd-xfer-mini {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 8px 16px 8px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+  text-align: left;
+  font: inherit;
+}
+
+.wd-xfer-mini:active {
+  cursor: grabbing;
+}
+
+.wd-xfer-ring {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      var(--accent) var(--pct, 0%),
+      color-mix(in srgb, var(--fg-color) 12%, transparent) 0
+    );
+  display: grid;
+  place-items: center;
+}
+
+.wd-xfer-mini.has-active .wd-xfer-ring {
+  animation: wd-xfer-mini-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes wd-xfer-mini-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+.wd-xfer-ring::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--g1-color);
+}
+
+.wd-xfer-ring-pct {
+  position: relative;
+  z-index: 1;
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-xfer-mini-count {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  z-index: 2;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--g1-color);
+  pointer-events: none;
+}
+
+.wd-xfer-mini-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.wd-xfer-mini-text strong {
+  font-size: 0.84rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-xfer-mini-text span {
+  font-size: 0.72rem;
+  opacity: 0.55;
+}
+
+.wd-xfer-mini-chevron {
+  opacity: 0.45;
+  flex-shrink: 0;
+  background-color: currentColor;
+}
+
+/* Header */
+.wd-xfer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 0;
+  cursor: grab;
+  flex-shrink: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg-color) 8%, transparent);
+}
+
+.wd-xfer-head:active {
+  cursor: grabbing;
+}
+
+.wd-xfer-tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wd-xfer-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--fg-color) 58%, transparent);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.wd-xfer-tab:hover {
+  color: var(--fg-color);
+}
+
+.wd-xfer-tab.active {
+  color: var(--fg-color);
+}
+
+.wd-xfer-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+.wd-xfer-tab:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+.wd-xfer-badge {
+  min-width: 1.25em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--accent);
+}
+
+.wd-xfer-badge.muted {
+  background: color-mix(in srgb, var(--fg-color) 12%, transparent);
+  color: color-mix(in srgb, var(--fg-color) 75%, transparent);
+}
+
+.wd-xfer-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-bottom: 4px;
+}
+
+.wd-xfer-icon-btn {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: color-mix(in srgb, var(--fg-color) 65%, transparent);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.wd-xfer-icon-btn:hover {
+  background: color-mix(in srgb, var(--fg-color) 8%, transparent);
+  color: var(--fg-color);
+}
+
+.wd-xfer-icon-btn .icon {
+  background-color: currentColor;
+  --icon-color: currentColor;
+}
+
+/* Picker */
+.wd-xfer-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 12px 0;
+  flex-shrink: 0;
+}
+
+.wd-xfer-picker .dlg-btn {
+  min-height: 36px;
+  font-size: 0.84rem;
+  padding: 0 12px;
+}
+
+/* List */
+.wd-xfer-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg-color) 28%, transparent) transparent;
+}
+
+.wd-xfer-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.wd-xfer-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-color) 22%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.wd-xfer-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg-color) 38%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+
+.wd-xfer-list.is-drop-target {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: -6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.wd-xfer-drop-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  flex-shrink: 0;
+  min-height: 140px;
+  padding: 24px 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.wd-xfer-drop-hint .wd-xfer-kind {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.wd-xfer-drop-hint .wd-xfer-kind .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.wd-xfer-drop-hint strong {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.wd-xfer-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color, var(--panel-border));
+  background: color-mix(in srgb, var(--g1-color) calc(var(--card-opacity, 38) * 1%), transparent);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  transition:
+    box-shadow 180ms ease,
+    transform 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.wd-xfer-row::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  transform: translateX(-50%);
+  width: 80%;
+  height: 14px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--accent2) 45%, transparent) 0%,
+    transparent 72%
+  );
+  opacity: 0;
+  filter: blur(10px);
+  transition: opacity 160ms ease;
+}
+
+.wd-xfer-row:hover {
+  transform: scale(1.01);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent2) 8%, transparent);
+}
+
+.wd-xfer-row:hover::after {
+  opacity: 0.55;
+}
+
+.wd-xfer-row:active {
+  transform: scale(0.99);
+}
+
+.wd-xfer-row[data-status='failed'] {
+  cursor: pointer;
+}
+
+.wd-xfer-kind {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.wd-xfer-kind[data-kind='download'] {
+  background: color-mix(in srgb, var(--fg-color) 8%, transparent);
+  color: color-mix(in srgb, var(--fg-color) 82%, transparent);
+  border-color: color-mix(in srgb, var(--fg-color) 14%, transparent);
+}
+
+.wd-xfer-kind .icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: inherit;
+  /* Mask icons use currentColor via background-color — keep accent/fg from parent. */
+  background-color: currentColor;
+}
+
+.wd-xfer-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wd-xfer-name {
+  font-size: 0.86rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-xfer-meta {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  opacity: 0.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-xfer-row[data-status='failed'] .wd-xfer-meta {
+  opacity: 0.9;
+  color: #e11d48;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.wd-xfer-track {
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-color) 10%, transparent);
+  overflow: hidden;
+}
+
+.wd-xfer-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 160ms ease;
+}
+
+.wd-xfer-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.wd-xfer-pct {
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.wd-xfer-state {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wd-xfer-state[data-status='done'] {
+  background: color-mix(in srgb, #16a34a 18%, transparent);
+  color: #16a34a;
+}
+
+.wd-xfer-state[data-status='done']::before {
+  content: '';
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+.wd-xfer-state[data-status='failed'] {
+  background: color-mix(in srgb, #e11d48 16%, transparent);
+  color: #e11d48;
+}
+
+.wd-xfer-state[data-status='failed']::before {
+  content: '!';
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.wd-xfer-state[data-status='canceled'] {
+  background: color-mix(in srgb, var(--fg-color) 10%, transparent);
+  color: color-mix(in srgb, var(--fg-color) 55%, transparent);
+}
+
+.wd-xfer-state[data-status='canceled']::before {
+  content: '–';
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wd-xfer-row-btn {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg-color) 6%, transparent);
+  color: color-mix(in srgb, var(--fg-color) 65%, transparent);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.wd-xfer-row-btn:hover {
+  background: color-mix(in srgb, #e11d48 14%, transparent);
+  color: #e11d48;
+}
+
+.wd-xfer-row-btn .icon {
+  width: 13px;
+  height: 13px;
+  background-color: currentColor;
+  --icon-color: currentColor;
+}
+
+.wd-xfer-empty {
+  flex: 1 1 auto;
+  flex-shrink: 0;
+  min-height: 120px;
+  padding: 36px 12px;
+  text-align: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  opacity: 0.5;
+}
+
+/* Footer */
+.wd-xfer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid color-mix(in srgb, var(--fg-color) 8%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 22%, transparent);
+  flex-shrink: 0;
+}
+
+.wd-xfer-foot-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wd-xfer-foot-meta strong {
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-xfer-foot-meta span {
+  font-size: 0.72rem;
+  opacity: 0.55;
+}
+
+.wd-xfer-foot-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.wd-xfer-foot-actions .dlg-btn {
+  min-height: 36px;
+  font-size: 0.84rem;
+  padding: 0 12px;
+}
+
+@media (max-width: 520px) {
+  .wd-xfer.mode-panel,
+  .wd-xfer.mode-expanded {
+    left: 8px !important;
+    right: 8px;
+    width: auto !important;
+  }
+
+  .wd-xfer-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wd-xfer-foot-actions {
+    width: 100%;
+  }
+
+  .wd-xfer-foot-actions .dlg-btn {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-xfer,
+  .wd-xfer-row,
+  .wd-xfer-backdrop-enter-active,
+  .wd-xfer-backdrop-leave-active,
+  .wd-xfer-shell-enter-active,
+  .wd-xfer-shell-leave-active,
+  .wd-xfer-face-enter-active,
+  .wd-xfer-face-leave-active {
+    transition: none !important;
+  }
+
+  .wd-xfer-mini.has-active .wd-xfer-ring {
+    animation: none;
+  }
+}

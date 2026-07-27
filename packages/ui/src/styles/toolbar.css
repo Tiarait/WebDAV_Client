@@ -1,0 +1,352 @@
+@import url("./icons.css");
+/* Pinned header and toolbar; light/dark aware via existing CSS vars */
+:root {
+  --hd-h: 64px;
+  --tb-h: 48px;
+}
+
+.wd-header {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--hd-h);
+  background: color-mix(in srgb, var(--bg-color) 52%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--border-color, var(--panel-border));
+  padding: 8px 12px;
+  transition: background 180ms ease, border-color 180ms ease, backdrop-filter 180ms ease;
+}
+.wd-header .hamburger { background: transparent; border: 0; font-size: 20px; cursor: pointer; color: var(--fg-color); transition: transform 120ms ease, opacity 160ms ease; }
+.wd-header .hamburger:hover { opacity: .8; }
+.wd-header .hamburger:active { transform: scale(0.96); }
+.wd-header .hd-left { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; margin-left: 6px; margin-right: auto;  }
+.wd-header .hd-left h1 { font-size: 1.05rem; margin: 0; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-header .subtitle { display: block; margin-top: 2px; transition: opacity 180ms ease; font-weight: 100; }
+.wd-header .hd-right { display: inline-flex; gap: 8px; align-items: center; }
+.wd-header .theme_mode { transition: filter 160ms ease, transform 120ms ease; }
+.wd-header .theme_mode:hover { filter: brightness(1.05); }
+.wd-header .theme_mode:active { transform: translateY(1px); }
+
+.wd-toolbar {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--tb-h);
+  background: var(--toolbar-bg, var(--g1-color));
+  border: 1px solid var(--border-color, var(--panel-border));
+  border-radius: 8px;
+  margin: 8px 6px 6px;
+  box-shadow: none;
+  justify-content: center;
+  transition: background 180ms ease, border-color 180ms ease;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.wd-toolbar:hover {
+  border-color: var(--border-color, var(--panel-border));
+}
+
+/* Outline only when a toolbar-anchored menu is open (no glow) */
+.wd-toolbar.menu-active {
+  position: relative;
+  z-index: 950;
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* New toolbar layout */
+.wd-toolbar { padding: 6px 8px; }
+.wd-toolbar .tb-left, .wd-toolbar .tb-right { display: flex; align-items: center; gap: 8px; }
+.wd-toolbar .tb-left { justify-content: flex-start; flex: 1 1 auto; min-width: 0; }
+.wd-toolbar .tb-right { justify-content: flex-end; flex: 0 0 auto; }
+
+/* Narrow pane: keep icon buttons, shrink/hide path before overlap. */
+.wd-pane {
+  container-type: inline-size;
+  container-name: wd-pane;
+}
+@container wd-pane (max-width: 420px) {
+  .wd-toolbar .tb-path {
+    max-width: 5.5rem;
+  }
+  .wd-toolbar .tb-left,
+  .wd-toolbar .tb-right {
+    gap: 4px;
+  }
+}
+@container wd-pane (max-width: 340px) {
+  .wd-toolbar .tb-path {
+    display: none;
+  }
+}
+
+.wd-toolbar button {
+  appearance: none;
+  height: 36px;
+  min-width: 32px; min-height: 32px;
+  border: 1px solid
+   color-mix(in srgb, var(--fg-color) 18%, var(--g2-color));
+  background: color-mix(in srgb, var(--g1-color) 96%, transparent);
+  color: var(--fg-color);
+  border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background 160ms ease, box-shadow 180ms ease, transform 120ms ease, border-color 160ms ease;
+}
+.wd-toolbar button:hover { 
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent2) 8%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent2) 15%, transparent);
+}
+.wd-toolbar button:active { transform: scale(0.96); }
+.sel-more.sel-more-highlight {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--accent);
+}
+.wd-toolbar .tb-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  appearance: none;
+  border: 1px dashed var(--g2-color);
+  background: color-mix(in srgb, var(--g1-color) 96%, transparent);
+  color: var(--fg-color);
+  border-radius: 8px;
+  padding: 0 10px;
+  height: 36px; line-height: 34px;
+  cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-align: left;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  justify-content: start;
+}
+.wd-toolbar .tb-path:hover { 
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent2) 20%, transparent); 
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent2) 6%, transparent);
+}
+
+@media (max-width: 640px) {
+  .wd-toolbar .tb-path { max-width: 52vw; }
+}
+.wd-toolbar .tb-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  width: -webkit-fill-available;
+}
+.wd-toolbar .tb-actions .download_all:hover { filter: brightness(1.05); }
+.wd-toolbar .tb-actions input[type="button"],
+.wd-toolbar .tb-actions .btn,
+.wd-toolbar .tb-actions select {
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 180ms ease, transform 120ms ease;
+}
+.wd-toolbar .tb-actions input[type="button"]:active,
+.wd-toolbar .tb-actions .btn:active {
+  transform: translateY(1px);
+}
+
+/* Toolbar icons: unified mask-based system */
+.wd-toolbar .tb-actions [data-icon],
+.wd-toolbar .tb-btn[data-icon],
+.wd-toolbar .tb-actions .btn[data-icon],
+.wd-toolbar .tb-actions select.sortorder[data-icon] {
+  position: relative;
+}
+.wd-toolbar .tb-btn[data-icon]:not(.tb-path) {
+  padding: 0;
+  width: 36px;
+}
+
+/* Red dot on the "more" toolbar button while the clipboard holds cut/copy items */
+.tb-more {
+  position: relative;
+}
+.tb-more-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e11;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g1-color) 96%, transparent);
+  pointer-events: none;
+}
+.wd-toolbar-select .tb-btn[data-icon] {
+  padding: 0;
+  width: 36px;
+}
+.wd-toolbar-search .tb-btn[data-icon] {
+  padding: 0;
+  width: 36px;
+}
+.wd-toolbar .tb-actions [data-icon]::before,
+.wd-toolbar .tb-btn[data-icon]::before,
+.wd-toolbar-select .tb-btn[data-icon]::before,
+.wd-toolbar-search .tb-btn[data-icon]::before,
+.wd-toolbar .tb-actions .btn[data-icon]::before,
+.wd-toolbar .tb-actions select.sortorder[data-icon]::before {
+  content: '';
+  width: 18px; 
+  height: 18px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+  pointer-events: none;
+}
+.wd-toolbar .tb-btn[data-icon]:not(.tb-path)::before {
+  position: static;
+  transform: none;
+}
+.wd-toolbar-select .tb-btn[data-icon]::before {
+  position: static;
+  transform: none;
+}
+.wd-toolbar-search .tb-btn[data-icon]::before {
+  position: static;
+  transform: none;
+}
+.wd-toolbar .tb-actions [data-icon]:not(.tb-btn)::before,
+.wd-toolbar .tb-actions .btn[data-icon]::before,
+.wd-toolbar .tb-actions select.sortorder[data-icon]::before {
+  position: absolute;
+  left: 10px; 
+  top: 50%; 
+  transform: translateY(-50%);
+}
+
+/* Sort select styling: icon + label on wide screens */
+.wd-toolbar .tb-actions .sortorder {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+/* Icon mappings moved to icons.css */
+
+/* Subtle tints for specific actions using accent colors */
+.wd-toolbar .tb-actions .uploadfile {
+  background-color: color-mix(in srgb, var(--accent2) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent2) 28%, var(--g2-color));
+}
+.wd-toolbar .tb-actions .download_all {
+  background-color: color-mix(in srgb, var(--accent2) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent2) 28%, var(--g2-color));
+}
+.wd-toolbar .tb-actions .uploadfile:hover,
+.wd-toolbar .tb-actions .download_all:hover {
+  background-color: color-mix(in srgb, var(--accent2) 18%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent2) 24%, transparent);
+  border-color: var(--accent);
+}
+.wd-toolbar .tb-actions .uploadfile:active,
+.wd-toolbar .tb-actions .download_all:active { transform: translateY(1px); }
+
+/* Dark theme: increase contrast of tinted buttons */
+:root[data-theme="dark"] .wd-toolbar .tb-actions .uploadfile,
+:root[data-theme="dark"] .wd-toolbar .tb-actions .download_all {
+  background-color: color-mix(in srgb, var(--accent2) 20%, transparent);
+  border-color: color-mix(in srgb, var(--accent2) 40%, var(--g2-color));
+}
+:root[data-theme="dark"] .wd-toolbar .tb-actions .uploadfile:hover,
+:root[data-theme="dark"] .wd-toolbar .tb-actions .download_all:hover {
+  background-color: color-mix(in srgb, var(--accent2) 28%, transparent);
+}
+
+
+/* Hover/active elevation for toolbar buttons */
+.wd-toolbar .tb-actions input[type="button"]:hover,
+.wd-toolbar .tb-actions .btn:hover,
+.wd-toolbar .tb-actions select:hover {
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent2) 15%, transparent);
+  background-color: color-mix(in srgb, var(--accent2) 6%, transparent);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] .wd-toolbar .tb-actions input[type="button"]:hover,
+:root[data-theme="dark"] .wd-toolbar .tb-actions .btn:hover,
+:root[data-theme="dark"] .wd-toolbar .tb-actions select:hover {
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 75%, transparent);
+  background-color: color-mix(in srgb, var(--accent2) 12%, transparent);
+  border-color: var(--accent);
+}
+
+/* Keep icons visible on focus */
+.wd-toolbar .tb-actions input[type="button"]:focus-visible,
+.wd-toolbar .tb-actions .btn:focus-visible,
+.wd-toolbar .tb-actions select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+  background-color: color-mix(in srgb, var(--fg-color) 5%, transparent);
+}
+
+/* Icon-only tooltips (shown when toolbar has .icon-only) */
+.wd-toolbar.icon-only .tb-actions [data-tip] { position: relative; }
+.wd-toolbar.icon-only .tb-actions [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%; bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--fg-color);
+  background: color-mix(in srgb, var(--bg-color) 96%, transparent);
+  border: 2px solid var(--panel-border);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent2) 12%, transparent);
+  opacity: 0; pointer-events: none;
+  transition: opacity 140ms ease, transform 140ms ease;
+  z-index: 1200;
+}
+.wd-toolbar.icon-only .tb-actions [data-tip]:hover::after,
+.wd-toolbar.icon-only .tb-actions [data-tip]:focus-visible::after,
+.wd-toolbar.show-tooltips .tb-actions [data-tip]::after {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+
+/* Adjust sticky offsets when sidebar is pinned */
+body.sidebar-pinned .wd-header { left: 0; }
+body.sidebar-pinned .wd-toolbar { left: 0; }
+
+/* Content spacing under pinned bars */
+main .table-wrap > table { margin-top: 6px; width: 100%; }
+
+/* Table area container */
+.table-wrap { padding: 0 4px 12px; min-height: 88vh; display: flex; flex-direction: column; }
+.table-wrap.connect-mode { min-height: calc(100vh - var(--topbar-height, 57px) - 12px); }
+
+/* Subtitle wraps and remains visible on mobile */
+.wd-header .subtitle {
+  white-space: normal;
+  word-break: break-word;
+  color: var(--fg-color);
+}
+
+@media (max-width: 640px) {
+  :root { --hd-h: 56px; --tb-h: 44px; }
+  .wd-toolbar { margin: 6px 8px; }
+  .wd-toolbar .tb-actions { gap: 6px; }
+  .wd-header .hd-left { width: -webkit-fill-available; margin-left: 0; }
+  /* Icon-only mode on narrow screens */
+  .wd-toolbar .tb-actions [data-icon] {
+    text-indent: -9999px;
+    width: 36px; height: 36px; padding: 0;
+    border-radius: 8px;
+  }
+  .wd-toolbar .tb-actions .sortorder[data-icon] {
+    text-indent: -9999px;
+    width: 36px; height: 36px; padding: 0;
+    border-radius: 8px;
+  }
+}

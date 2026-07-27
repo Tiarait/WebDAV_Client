@@ -1,0 +1,6 @@
+.upload { margin: 1em 0; }
+
+/* responsive: menu layout on narrow screens */
+@media screen and (max-width: 800px) {
+	.upload { display: flex; flex-direction: row; justify-content: center; flex-wrap: wrap; }
+}

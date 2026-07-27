@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebDAV Client by TiarApps</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/app-icon.png" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          }
+          document.documentElement.setAttribute('data-theme', t);
+
+          var lang = localStorage.getItem('wd_lang');
+          if (!lang) {
+            var nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+            if (/^uk\b/i.test(nav)) lang = 'uk';
+            else if (/^ru\b/i.test(nav)) lang = 'ru';
+            else lang = String(nav).slice(0, 2).toLowerCase();
+          }
+          if (lang) {
+            document.documentElement.setAttribute('data-lang', lang);
+            document.documentElement.setAttribute('lang', lang);
+          }
+
+          if (localStorage.getItem('wd_active_server_id')) {
+            document.documentElement.classList.add('wd-booting');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

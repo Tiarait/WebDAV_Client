@@ -1,0 +1,478 @@
+/* View density overrides: S (compact) and XL (preview-like). L is the default in listing-grid/list. */
+/* ── View density: S / L (default) / XL ── */
+.file-grid[data-size="S"],
+.file-list[data-size="S"] {
+  --view-gap: 4px;
+}
+
+.file-grid[data-size="S"] {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 6px;
+  padding: 6px 8px 24px;
+}
+.file-grid[data-size="S"] .file-card {
+  gap: 0;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+.file-grid[data-size="S"] .file-card .card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.file-grid[data-size="S"] .file-card .listing-thumb {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--g2-color) 55%, var(--g1-color));
+}
+.file-grid[data-size="S"] .file-card .listing-thumb .file-type {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  justify-content: flex-start;
+  padding: 0;
+  box-shadow: none;
+}
+.file-grid[data-size="S"] .file-card .listing-thumb .file-type-glyph.icon {
+  width: 34px !important;
+  height: 34px !important;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+.file-grid[data-size="S"] .file-card .listing-thumb .file-type-ext {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none !important;
+  font-size: 0.55rem;
+  padding: 4px 2px;
+  letter-spacing: 0.03em;
+}
+.file-grid[data-size="S"] .file-card .listing-thumb .icon {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+.file-grid[data-size="S"] .file-card .name {
+  flex: 0 0 auto;
+  padding: 2px 6px 0;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  min-height: calc(1.25em * 2);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-weight: 500;
+  text-align: center;
+}
+.file-grid[data-size="S"] .file-card .meta {
+  display: none;
+}
+.file-grid[data-size="S"] .file-card .item-menu {
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  line-height: 22px;
+  font-size: 12px;
+  z-index: 5;
+}
+
+/* Phone: S must pack tighter than L (same ~3 cols felt identical). */
+@media (max-width: 640px) {
+  .file-grid[data-size="S"] {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 4px;
+    padding: 4px 4px 16px;
+  }
+  .file-grid[data-size="S"] .file-card .listing-thumb .file-type-glyph.icon {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .file-grid[data-size="S"] .file-card .listing-thumb .file-type-ext {
+    font-size: 0.5rem;
+    padding: 3px 1px;
+  }
+  .file-grid[data-size="S"] .file-card .name {
+    font-size: 0.65rem;
+    line-height: 1.2;
+    padding: 2px 3px 0;
+    margin-bottom: 4px;
+    min-height: calc(1.2em * 2);
+  }
+  .file-grid[data-size="S"] .file-card .item-menu {
+    top: 2px;
+    right: 2px;
+    width: 22px;
+    height: 22px;
+    line-height: 20px;
+    font-size: 11px;
+  }
+}
+
+.file-list[data-size="S"] {
+  grid-auto-rows: minmax(34px, auto);
+  gap: 4px;
+  padding: 4px 4px 8px;
+}
+.file-list[data-size="S"] .file-row {
+  /* Single row — override mobile 2-row template-areas that break S alignment. */
+  grid-template-columns: 28px minmax(0, 1fr) auto 32px;
+  grid-template-rows: auto;
+  grid-template-areas: none;
+  column-gap: 6px;
+  row-gap: 0;
+  gap: unset;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  /* Match L card surface so rows don’t blend into the page. */
+  border: 1px solid var(--border-color, var(--panel-border));
+  background: color-mix(in srgb, var(--g1-color) calc(var(--card-opacity, 38) * 1%), transparent);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .file-list[data-size="S"] .file-row:hover {
+    background: color-mix(in srgb, var(--accent2) 8%, transparent);
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent2) 15%, transparent);
+  }
+  .file-list[data-size="S"] .file-row.selected:hover {
+    background: color-mix(in srgb, var(--accent2) 10%, var(--g1-color));
+    border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+}
+.file-list[data-size="S"] .file-row.selected {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--g1-color) 96%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.file-list[data-size="S"] .file-row::after {
+  display: none;
+}
+.file-list[data-size="S"] .file-row .listing-thumb {
+  width: 28px;
+  height: 28px;
+}
+.file-list[data-size="S"] .file-row .listing-thumb .icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border-width: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0;
+}
+.file-list[data-size="S"] .file-row .listing-thumb .file-type {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: none;
+  gap: 0;
+}
+.file-list[data-size="S"] .file-row .listing-thumb .file-type-glyph.icon {
+  width: 16px !important;
+  height: 16px !important;
+}
+.file-list[data-size="S"] .file-row .listing-thumb .file-type-ext {
+  display: none;
+}
+.file-list[data-size="S"] .file-row .center {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: 6px;
+  padding-inline: 0;
+  gap: 0;
+}
+.file-list[data-size="S"] .file-row .title {
+  font-size: 0.86rem;
+  font-weight: 450;
+  line-height: 1.2;
+}
+.file-list[data-size="S"] .file-row .title a {
+  display: block;
+  line-height: inherit;
+}
+.file-list[data-size="S"] .file-row .meta {
+  display: none;
+}
+.file-list[data-size="S"] .file-row .row-size {
+  flex: none;
+  align-self: center;
+  min-width: 3.25rem;
+  max-width: 5.5rem;
+  padding-inline: 2px 4px;
+  font-size: 0.72rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--g3-color);
+  text-align: end;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-list[data-size="S"] .file-row.selected .row-size {
+  color: color-mix(in srgb, var(--fg-color) 78%, var(--g3-color));
+}
+.file-list[data-size="S"] .file-row .actions {
+  align-self: center;
+}
+.file-list[data-size="S"] .file-row .item-menu {
+  width: 26px;
+  height: 26px;
+  line-height: 24px;
+  opacity: 1;
+}
+
+.file-grid[data-size="XL"] {
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 14px;
+  padding: 10px 12px 36px;
+}
+.file-grid[data-size="XL"] .file-card {
+  gap: 0;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.file-grid[data-size="XL"] .file-card .card-link {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb {
+  height: 200px;
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb .icon {
+  width: min(58%, 128px);
+  height: min(58%, 128px);
+  border-radius: 16px;
+  font-size: 1.45rem;
+}
+/* Non-image XL: document plate (glyph + ext footer) — same surface as L */
+.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) {
+  padding: 16px 20px;
+  box-sizing: border-box;
+  background: transparent;
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  max-width: 128px;
+  max-height: 100%;
+  border-radius: 3px 18px 4px 4px;
+  border: 1px solid var(--border-color, var(--panel-border));
+  justify-content: flex-start;
+  background: var(--g1-color);
+  box-shadow: 0 2px 8px color-mix(in srgb, #000 10%, transparent);
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type-glyph.icon {
+  width: 52px !important;
+  height: 52px !important;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type-ext {
+  font-size: 0.85rem;
+  padding: 10px 6px;
+  letter-spacing: 0.06em;
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb.is-dir {
+  padding: 16px 20px;
+  box-sizing: border-box;
+  background: transparent;
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb.is-dir .icon {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 128px;
+  max-height: 128px;
+  border-radius: 16px;
+  border: 1px solid var(--border-color, var(--panel-border));
+  box-shadow: 0 2px 8px color-mix(in srgb, #000 10%, transparent);
+}
+.file-grid[data-size="XL"] .file-card .listing-thumb.has-preview {
+  background: var(--alpha-checker) 0 0 / 12px 12px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.file-grid[data-size="XL"] .file-card .name {
+  padding: 12px 14px 0;
+  margin-bottom: 6px;
+  font-size: 1rem;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.file-grid[data-size="XL"] .file-card .meta {
+  padding: 0 14px 14px;
+  font-size: 0.84rem;
+  opacity: 0.78;
+}
+.file-grid[data-size="XL"] .file-card .item-menu {
+  top: 8px;
+  right: 8px;
+}
+
+/* Phone: XL at 256px collapses to 1 column — keep at least 2. */
+@media (max-width: 640px) {
+  .file-grid[data-size="XL"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 6px 6px 24px;
+  }
+  .file-grid[data-size="XL"] .file-card {
+    border-radius: 12px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb {
+    height: 132px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb .icon {
+    width: min(58%, 96px);
+    height: min(58%, 96px);
+    border-radius: 12px;
+    font-size: 1.15rem;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) {
+    padding: 10px 12px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type {
+    max-width: 96px;
+    border-radius: 3px 14px 4px 4px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type-glyph.icon {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type-ext {
+    font-size: 0.7rem;
+    padding: 7px 4px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb.is-dir {
+    padding: 10px 12px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb.is-dir .icon {
+    max-width: 96px;
+    max-height: 96px;
+    border-radius: 12px;
+  }
+  .file-grid[data-size="XL"] .file-card .listing-thumb.has-preview {
+    padding: 6px;
+  }
+  .file-grid[data-size="XL"] .file-card .name {
+    padding: 8px 8px 0;
+    margin-bottom: 4px;
+    font-size: 0.85rem;
+  }
+  .file-grid[data-size="XL"] .file-card .meta {
+    padding: 0 8px 8px;
+    font-size: 0.72rem;
+  }
+  .file-grid[data-size="XL"] .file-card .item-menu {
+    top: 6px;
+    right: 6px;
+  }
+}
+
+.file-list[data-size="XL"] {
+  grid-auto-rows: minmax(96px, auto);
+  gap: 10px;
+  padding: 8px 8px 14px;
+}
+.file-list[data-size="XL"] .file-row {
+  grid-template-columns: 112px 1fr 48px;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb {
+  width: 112px;
+  height: 88px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color, var(--panel-border));
+  background: color-mix(in srgb, var(--g2-color) 70%, var(--g1-color));
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb .icon {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  font-size: 1.05rem;
+  box-shadow: none;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb .file-type {
+  width: 100%;
+  height: 100%;
+  /* Thumb owns the frame — avoids overflow clipping at corners. */
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  gap: 0;
+  justify-content: flex-start;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb .file-type-glyph.icon {
+  width: 34px !important;
+  height: 34px !important;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb .file-type-ext {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 100%;
+  margin-top: 0;
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  font-weight: 750;
+  padding: 6px 2px;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb.has-preview {
+  background: var(--alpha-checker) 0 0 / 10px 10px;
+  padding: 5px;
+  box-sizing: border-box;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb.has-preview .listing-thumb-img {
+  border-radius: 8px;
+}
+.file-list[data-size="XL"] .file-row .title {
+  font-size: 1.08rem;
+  font-weight: 500;
+}
+.file-list[data-size="XL"] .file-row .meta {
+  font-size: 0.9rem;
+  margin-top: 2px;
+}
+.file-list[data-size="XL"] .file-row .center {
+  gap: 4px;
+}
+

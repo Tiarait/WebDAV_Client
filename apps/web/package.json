@@ -1,0 +1,27 @@
+{
+  "name": "@webdav-client/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -p tsconfig.json --noEmit && vite build",
+    "build:embed": "vue-tsc -p tsconfig.json --noEmit && WD_EMBED=1 vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webdav-client/core": "*",
+    "@webdav-client/platform-api": "*",
+    "@webdav-client/platform-web": "*",
+    "@webdav-client/proxy": "*",
+    "@webdav-client/ui": "*",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vue-tsc": "^2.2.8"
+  }
+}

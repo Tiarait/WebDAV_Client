@@ -1,0 +1,780 @@
+/* Settings scrolls inside .wd-content-body (same as listing). */
+body.settings-open {
+  overflow: hidden;
+}
+
+.wd-settings-pane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 0;
+  text-align: left;
+}
+
+.wd-settings-pane .wd-settings-content {
+  padding: 8px 4px 32px;
+  overflow: visible;
+}
+
+/* Initially hide only the connect-page fullscreen container to prevent flash */
+html[data-connect-page="true"] .connect-fullscreen {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+html[data-connect-page="true"] .connect-fullscreen.ready {
+  opacity: 1;
+}
+
+.wd-settings-content {
+  flex: 1;
+  padding: 8px 4px 24px;
+}
+
+.wd-settings-section {
+  max-width: 800px;
+  margin: 0 auto 32px;
+  background: var(--g1-color);
+  border: 1px solid color-mix(in srgb, var(--fg-color) 14%, transparent);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent2) 8%, transparent);
+}
+
+@media screen and (max-width: 800px) {
+  .wd-settings-content {
+    padding: 0px;
+  }
+  .wd-settings-section {
+    border-radius: 0px;
+  }
+}
+
+.wd-settings-section h3 {
+  margin: 0 0 20px 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--fg-color);
+}
+
+.wd-settings-row {
+  margin-bottom: 16px;
+}
+
+.wd-settings-row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.wd-connect-form label {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--fg-color);
+  margin-bottom: 8px;
+}
+
+.wd-connect-form input[type="url"],
+.wd-connect-form input[type="text"],
+.wd-connect-form input[type="password"] {
+  width: 100%;
+  padding: 12px 16px;
+  background: var(--g2-color);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  color: var(--fg-color);
+  font-size: 0.95rem;
+  transition: all 140ms ease;
+  box-sizing: border-box;
+}
+
+.wd-connect-form input[type="url"]:focus,
+.wd-connect-form input[type="text"]:focus,
+.wd-connect-form input[type="password"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent2) 8%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.wd-connect-form input[type="url"]::placeholder,
+.wd-connect-form input[type="text"]::placeholder,
+.wd-connect-form input[type="password"]::placeholder {
+  color: var(--g5-color);
+}
+
+.wd-connect-form .btn {
+  padding: 12px 24px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 140ms ease;
+  width: 100%;
+}
+
+.wd-connect-form .btn:hover {
+  background: color-mix(in srgb, var(--accent-fg) 10%, var(--accent));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.wd-connect-form .btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.wd-settings-toggle-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 14px 16px;
+  min-height: 48px;
+  background: var(--g2-color);
+  border-radius: 8px;
+  transition: background 140ms ease, border-color 140ms ease;
+  border: 1px solid var(--panel-border);
+  overflow: hidden;
+}
+
+.wd-settings-toggle-label:hover {
+  background: color-mix(in srgb, var(--accent2) 8%, transparent);
+  border-color: var(--accent);
+}
+
+.wd-settings-toggle-label input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  cursor: pointer;
+}
+
+.wd-settings-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+}
+
+.wd-settings-toggle-text strong {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--fg-color);
+}
+
+.wd-settings-toggle-label .wd-settings-desc {
+  margin: 0;
+  color: var(--g3-color);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.wd-settings-toggle-label.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.wd-settings-palette {
+  margin-top: 24px;
+}
+
+.wd-settings-palette h4 {
+  margin: 0 0 8px 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--fg-color);
+}
+
+.wd-preset-palettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.wd-preset-palette {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--g2-color);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 140ms ease;
+  border: 1px solid var(--panel-border);
+}
+
+.wd-preset-palette:hover {
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent2) 20%, transparent);
+}
+
+.wd-preset-palette.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--g2-color));
+}
+
+.wd-preset-preview {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.wd-preset-preview span {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 20%, transparent);
+}
+
+.wd-preset-name {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--fg-color);
+}
+
+.wd-settings-desc {
+  margin: 0 0 20px 0;
+  color: var(--g3-color);
+  font-size: 0.9rem;
+}
+
+.wd-settings-spoiler {
+  margin: 16px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 12%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--g2-color) 35%, transparent);
+  overflow: hidden;
+}
+
+.wd-settings-spoiler-sum {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 650;
+  font-size: 0.9rem;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wd-settings-spoiler-sum::-webkit-details-marker {
+  display: none;
+}
+
+.wd-settings-spoiler-sum::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.55;
+  transition: transform 160ms ease;
+  flex-shrink: 0;
+}
+
+.wd-settings-spoiler[open] > .wd-settings-spoiler-sum::after {
+  transform: rotate(-135deg);
+}
+
+.wd-settings-spoiler .wd-color-inputs {
+  padding: 0 12px 14px;
+  margin-bottom: 0;
+}
+
+.wd-color-inputs,
+.wd-opacity-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+  margin-bottom: 32px;
+  width: -webkit-fill-available;
+}
+
+.wd-color-inputs label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--g2-color);
+  border-radius: 12px;
+  transition: all 160ms ease;
+  border: 1px solid var(--g3-color);
+  width: -webkit-fill-available;
+}
+
+.wd-alpha-input-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--fg-color);
+  padding: 0;
+  background: transparent;
+  border: none;
+  justify-content: flex-start;
+}
+
+.wd-opacity-inputs label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--g2-color);
+  border-radius: 12px;
+  transition: all 160ms ease;
+  border: 1px solid var(--g3-color);
+  position: relative;
+}
+
+.wd-color-inputs label:hover {
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent2) 20%, transparent);
+}
+
+.wd-opacity-inputs label:hover::before {
+  opacity: 0.1;
+}
+
+.wd-opacity-inputs label:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent2) 20%, transparent);
+}
+
+.wd-color-inputs span,
+.wd-opacity-inputs span {
+  flex: 1;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--fg-color);
+}
+
+.wd-color-inputs input[type="color"] {
+  width: 50px;
+  height: 36px;
+  border: 2px solid var(--g2-color);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+  background: linear-gradient(45deg, 
+    #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc),
+    linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+}
+
+.wd-color-inputs input[type="color"][data-supports-alpha="true"] {
+  background: linear-gradient(45deg, 
+    #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc),
+    linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+  position: relative;
+}
+
+.wd-color-inputs input[type="color"][data-supports-alpha="true"]::after {
+  content: 'α';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 10px;
+  font-weight: bold;
+  color: var(--accent);
+  background: rgba(255,255,255,0.9);
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wd-color-inputs input[type="color"]:hover {
+  border-color: var(--accent);
+}
+
+.wd-settings-section h3 {
+  margin: 0 0 20px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--fg-color);
+}
+
+.wd-settings-section h4 {
+  margin: 24px 0 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fg-color);
+}
+
+.wd-settings-row {
+  margin-bottom: 16px;
+}
+
+.wd-settings-palette {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--g2-color);
+}
+
+.wd-settings-desc {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: var(--g3-color);
+}
+
+.wd-settings-reset {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 20px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 100ms ease;
+}
+
+.wd-settings-reset:hover {
+  background: var(--accent2);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent2) 25%, transparent);
+}
+
+.wd-settings-reset:active {
+  transform: scale(0.98);
+}
+
+.wd-settings-reset:focus,
+.wd-settings-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* Standalone secondary — do not inherit primary white-on-accent (breaks focus). */
+.wd-settings-reset.wd-settings-reset-secondary {
+  background: color-mix(in srgb, var(--g2-color) 85%, var(--g1-color));
+  color: var(--fg-color);
+  text-shadow: none;
+  border-color: var(--panel-border);
+}
+
+.wd-settings-reset.wd-settings-reset-secondary:hover {
+  background: var(--accent2);
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  border-color: var(--accent2);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent2) 25%, transparent);
+}
+
+.wd-settings-reset.wd-settings-reset-secondary:focus,
+.wd-settings-reset.wd-settings-reset-secondary:focus-visible {
+  background: color-mix(in srgb, var(--g2-color) 85%, var(--g1-color));
+  color: var(--fg-color);
+  text-shadow: none;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--panel-border));
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.wd-settings-reset.wd-settings-reset-danger {
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+  border-color: color-mix(in srgb, #dc2626 45%, transparent);
+  color: #dc2626;
+  text-shadow: none;
+}
+
+.wd-settings-reset.wd-settings-reset-danger:hover {
+  background: color-mix(in srgb, #dc2626 22%, transparent);
+  border-color: color-mix(in srgb, #dc2626 60%, transparent);
+  color: #dc2626;
+  box-shadow: none;
+}
+
+.wd-settings-reset.wd-settings-reset-danger:focus,
+.wd-settings-reset.wd-settings-reset-danger:focus-visible {
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+  color: #dc2626;
+  text-shadow: none;
+  outline: 2px solid #dc2626;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #dc2626 28%, transparent);
+}
+
+.wd-settings-export-opt {
+  margin: 0;
+}
+
+.wd-settings-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wd-settings-system .wd-settings-action-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  text-align: left;
+  margin: 0 0 28px;
+  padding: 0 0 28px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+}
+
+.wd-settings-system .wd-settings-action-block-last,
+.wd-settings-system .wd-settings-action-block:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.wd-brand-credit {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--fg-color) 55%, transparent);
+}
+
+.wd-brand-credit-link {
+  color: color-mix(in srgb, var(--accent2) 75%, var(--fg-color));
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.wd-brand-credit-link:hover {
+  color: var(--accent);
+  border-bottom-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.wd-settings-action-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.wd-settings-action-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fg-color);
+}
+
+.wd-settings-help {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 18%, transparent);
+  background: var(--g2-color);
+  color: var(--g3-color);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.wd-settings-help:hover,
+.wd-settings-help.open {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--g2-color));
+}
+
+.wd-settings-help-tip {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 12%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 70%, transparent);
+  text-align: left;
+}
+
+.wd-settings-help-tip p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--g3-color);
+}
+
+.wd-settings-help-tip p + p {
+  margin-top: 8px;
+}
+
+.wd-settings-system .wd-settings-desc {
+  margin: 0;
+}
+
+.wd-settings-system .wd-settings-reset {
+  align-self: flex-start;
+  width: auto;
+  min-width: 140px;
+  margin-top: 4px;
+}
+
+/* Opacity inputs styles */
+.wd-opacity-inputs input[type="range"] {
+  width: 100px;
+  height: 4px;
+  background: var(--g2-color);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  position: relative;
+}
+
+.wd-opacity-inputs input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid var(--g1-color);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--accent2) 20%, transparent);
+}
+
+.wd-opacity-inputs input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  border-radius: 50%;
+  border: 2px solid var(--g1-color);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--accent2) 20%, transparent);
+  cursor: pointer;
+}
+
+.wd-color-inputs input[type="color"],
+.wd-opacity-inputs input[type="range"],
+.wd-color-inputs span,
+.wd-opacity-inputs span,
+.opacity-value {
+  position: relative;
+  z-index: 1;
+}
+
+.opacity-value {
+  min-width: 40px;
+  text-align: right;
+  font-size: 0.85rem;
+  color: var(--g3-color);
+}
+
+/* Visual opacity preview for each slider */
+.wd-opacity-inputs label {
+  position: relative;
+  overflow: hidden;
+}
+
+.wd-opacity-inputs label::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: 
+    linear-gradient(45deg, color-mix(in srgb, var(--g3-color) 50%, transparent) 25%, transparent 25%),
+    linear-gradient(-45deg, color-mix(in srgb, var(--g3-color) 50%, transparent) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, color-mix(in srgb, var(--g3-color) 50%, transparent) 75%),
+    linear-gradient(-45deg, transparent 75%, color-mix(in srgb, var(--g3-color) 50%, transparent) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0px;
+  opacity: var(--preview-opacity, 0.38);
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 140ms ease;
+}
+
+.wd-opacity-inputs label::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: var(--g1-color);
+  opacity: var(--preview-opacity, 0.38);
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 140ms ease;
+}
+
+/* Prevent body scroll when settings are open — see rules at top of file. */
+
+.wd-settings-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.wd-settings-choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wd-settings-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 14%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 40%, transparent);
+  cursor: pointer;
+  font-size: 0.92rem;
+  box-sizing: border-box;
+}
+
+.wd-settings-choice.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.wd-settings-choice input {
+  accent-color: var(--accent);
+}
+
+.wd-preset-palette {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+

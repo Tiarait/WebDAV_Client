@@ -1,0 +1,377 @@
+/* Top bar with hamburger menu */
+.wd-topbar,
+.wd-settings-header {
+  background: var(--topbar-bg, var(--g1-color));
+}
+
+.wd-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 16px;
+  z-index: 1090;
+  text-align: left;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0px 0px 4px 1px  color-mix(in srgb, black 28%, transparent);
+}
+
+.wd-topbar .hamburger {
+  width: 50px;
+  height: 50px;
+  border: none;
+  background: transparent;
+  color: var(--fg-color);
+  font-size: 0;
+  cursor: pointer;
+  border-radius: 12px;
+  transition: background 140ms ease, box-shadow 140ms ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.wd-topbar .hamburger:hover {
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.wd-topbar .hamburger-inner,
+.wd-topbar .hamburger-inner::before,
+.wd-topbar .hamburger-inner::after {
+  display: block;
+  width: 22px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 2px;
+  position: absolute;
+  transition: transform 220ms ease, opacity 220ms ease;
+}
+
+.wd-topbar .hamburger-inner {
+  position: relative;
+}
+
+.wd-topbar .hamburger-inner::before,
+.wd-topbar .hamburger-inner::after {
+  content: '';
+  position: absolute;
+  left: 0;
+}
+
+.wd-topbar .hamburger-inner::before {
+  top: -7px;
+}
+
+.wd-topbar .hamburger-inner::after {
+  top: 7px;
+}
+
+.wd-topbar .hamburger.is-open .hamburger-inner {
+  transform: rotate(45deg);
+}
+
+.wd-topbar .hamburger.is-open .hamburger-inner::before {
+  opacity: 0;
+}
+
+.wd-topbar .hamburger.is-open .hamburger-inner::after {
+  transform: rotate(-90deg) translate(7px, 0);
+}
+
+.wd-topbar .hamburger:focus {
+  outline: none;
+}
+
+.topbar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+}
+
+.topbar-title h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  padding-bottom: 2px;
+}
+.topbar-title .subtitle {
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-align: left;
+}
+.topbar-brand-link,
+.topbar-brand-link:link,
+.topbar-brand-link:visited {
+  color: var(--link-color);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--link-color) 28%, transparent);
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+.topbar-brand-link:hover {
+  opacity: 1;
+  border-bottom-color: color-mix(in srgb, var(--link-color) 70%, transparent);
+  color: var(--link-color);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+/* Pred: hide lang/theme while selecting so the count title has room. */
+.wd-topbar.selection-active .topbar-actions {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.topbar-actions .lang_switch,
+.topbar-actions .topbar-user-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--fg-color);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  padding: 0;
+  flex: none;
+}
+
+.topbar-actions .lang_switch:hover,
+.topbar-actions .topbar-user-btn:hover,
+.topbar-actions .topbar-user-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent2) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.topbar-user-btn .icon[data-icon] {
+  display: block;
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+}
+
+/* User account panel (topbar) */
+.wd-user-menu.inline-menu {
+  min-width: 300px;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 0;
+  overflow: hidden;
+}
+.wd-user-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--panel-border) 85%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 55%, transparent);
+}
+.wd-user-menu-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent2) 18%, var(--g1-color));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--fg-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wd-user-menu-avatar[data-icon]::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+}
+.wd-user-menu-identity {
+  min-width: 0;
+  flex: 1;
+}
+.wd-user-menu-name {
+  font-weight: 600;
+  font-size: 0.98rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-user-menu-host {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-user-menu-section {
+  padding: 10px 12px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wd-user-menu-section-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  padding: 0 4px;
+}
+.wd-user-menu-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--panel-border) 80%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 45%, transparent);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+@media (hover: hover) {
+  .wd-user-menu-toggle:hover {
+    background: color-mix(in srgb, var(--accent2) 10%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+}
+.wd-user-menu-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.wd-user-menu-toggle-text strong {
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+.wd-user-menu-toggle-text span {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  opacity: 0.7;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.wd-user-menu-toggle input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  cursor: pointer;
+}
+.wd-user-menu-actions {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 4px 0 8px;
+  border-top: 1px solid color-mix(in srgb, var(--panel-border) 85%, transparent);
+}
+.wd-user-menu-actions li {
+  margin: 0 6px;
+  padding: 10px 12px 10px 36px;
+  border-radius: 8px;
+  position: relative;
+  cursor: pointer;
+}
+.wd-user-menu-actions li.menu-separator {
+  height: 1px;
+  padding: 0;
+  margin: 6px 14px;
+  background: color-mix(in srgb, var(--panel-border) 80%, transparent);
+  pointer-events: none;
+  border: none;
+}
+.wd-user-menu-actions li[data-icon]::before {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  content: '';
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) no-repeat center / contain;
+  mask: var(--icon-src) no-repeat center / contain;
+  opacity: 0.85;
+}
+@media (hover: hover) {
+  .wd-user-menu-actions li:not(.menu-separator):hover {
+    background-color: color-mix(in srgb, var(--accent2) 10%, transparent);
+  }
+}
+
+/* Adjust body to account for topbar */
+body {
+  padding-top: 56px;
+}
+
+/* Selection mode: highlight topbar */
+body.wd-selection-mode .wd-topbar {
+  background: color-mix(in srgb, var(--accent) 10%, var(--g1-color));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+@media screen and (max-width: 800px) {
+  .wd-topbar {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .topbar-title h1 {
+    font-size: 1.1rem;
+  }
+  .topbar-title .subtitle {
+    font-size: 0.72rem;
+  }
+  .topbar-actions {
+    gap: 4px;
+    /* Keep subtitle from painting under lang/theme controls. */
+    background: var(--topbar-bg, var(--g1-color));
+    margin-left: 4px;
+    padding-left: 4px;
+  }
+  .topbar-actions .lang_switch,
+  .topbar-actions .topbar-user-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .wd-user-menu.inline-menu {
+    min-width: min(300px, calc(100vw - 16px));
+  }
+}

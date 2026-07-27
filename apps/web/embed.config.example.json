@@ -1,0 +1,11 @@
+{
+  "appName": "WebDAV Client",
+  "uiBase": "/webdav_js/",
+  "davBaseUrl": "http://localhost:8080/",
+  "autoConnect": true,
+  "builtinLocked": true,
+  "canLogout": false,
+  "davUser": "",
+  "davPassword": "",
+  "useDavProxy": false
+}

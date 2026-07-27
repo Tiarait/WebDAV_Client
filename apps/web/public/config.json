@@ -1,0 +1,7 @@
+{
+  "appName": "WebDAV Client",
+  "useDavProxy": true,
+  "uiBase": "/",
+  "davBaseUrl": "http://192.168.31.114:8080/",
+  "autoConnect": false
+}

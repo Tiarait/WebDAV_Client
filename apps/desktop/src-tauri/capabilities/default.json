@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "default",
+  "description": "Default desktop capabilities",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "http://*" },
+        { "url": "http://*:*" },
+        { "url": "http://*:*/**" },
+        { "url": "https://*" },
+        { "url": "https://*:*" },
+        { "url": "https://*:*/**" }
+      ]
+    },
+    "allow-secret-get",
+    "allow-secret-set",
+    "allow-secret-delete",
+    "allow-open-bytes-as-file",
+    "allow-write-temp-file",
+    "allow-save-bytes-as-file",
+    "allow-download-url-to-file",
+    "allow-drag-out-files",
+    "allow-start-put-stream",
+    "allow-write-put-stream-chunk",
+    "allow-finish-put-stream",
+    "allow-cancel-put-stream",
+    "allow-upload-path-put",
+    "allow-expand-upload-paths"
+  ]
+}

@@ -1,0 +1,43 @@
+@import "./styles/icons.css";
+@import "./styles/core.css";
+@import "./styles/dialogs.css";
+@import "./styles/topbar.css";
+@import "./styles/header.css";
+@import "./styles/sidebar.css";
+@import "./styles/toolbar.css";
+@import "./styles/listing.css";
+@import "./styles/drag-transfer.css";
+@import "./styles/transfers.css";
+@import "./styles/menu.css";
+@import "./styles/editor.css";
+@import "./styles/wopi.css";
+@import "./styles/tree.css";
+@import "./styles/archive.css";
+@import "./styles/settings.css";
+@import "./styles/logs.css";
+@import "./styles/qr-dialog.css";
+
+/* Pred CSS uses both --accent-2 and --accent2 */
+:root,
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  --accent2: var(--accent-2);
+}
+
+/* App shell fills viewport; .wd-content-body is the vertical scroller */
+#root {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  text-align: center;
+}

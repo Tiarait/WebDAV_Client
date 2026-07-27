@@ -1,0 +1,128 @@
+/* Listing list (rows) — base density L */
+/* Div-based list view */
+.file-list { display: grid; grid-auto-rows: minmax(46px, auto); gap: 6px; padding: 6px 6px 10px; }
+.file-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 1fr 40px; /* thumb, center (title/meta), actions */
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border-color, var(--panel-border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--g1-color) calc(var(--card-opacity, 38) * 1%), transparent);
+  transition: background-color 160ms ease, box-shadow 180ms ease, transform 160ms ease, border-color 160ms ease;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
+}
+
+@media (hover: hover) {
+  .file-row:hover {
+    background: color-mix(in srgb, var(--accent2) 8%, transparent);
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent2) 15%, transparent);
+  }
+  .file-row:hover::after {
+    opacity: 0.4;
+  }
+  .file-row:hover .item-menu {
+    border-color: color-mix(in srgb, var(--fg-color) 40%, transparent);
+    background:
+     color-mix(in srgb, var(--g1-color) 90%, white);
+  }
+}
+
+/* Selected state for list rows */
+.file-row.selected {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background:
+    color-mix(in srgb, var(--g1-color) 96%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+/* Accent glow effect for file rows */
+.file-row::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  transform: translateX(-50%);
+  width: 85%;
+  height: 10px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent2) 40%, transparent) 0%, transparent 70%);
+  opacity: 0;
+  filter: blur(8px);
+  transition: opacity 160ms ease;
+}
+
+.file-row:active { transform: scale(0.995); }
+.file-row .thumb { display: flex; justify-content: center; align-items: center; }
+.file-row .thumb { width: 40px; }
+.file-row .thumb .icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 10px;
+  font-weight: 700; font-size: 12px; letter-spacing: .3px; text-transform: uppercase;
+  line-height: 1; transform: none;
+  border: 2px solid var(--panel-border);
+  background: var(--g3-color);
+  color: var(--bg-color);
+  -webkit-mask: none;
+  mask: none;
+}
+
+.file-row .title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.file-row .title a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+.file-row .center { display: grid; grid-template-rows: auto auto; gap: 2px; overflow: hidden; padding-inline: 0.5rem; }
+.file-row .center .title { font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.file-row .center .meta { font-size: .9rem; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; max-width: 100%; }
+.meta-changed { color: var(--accent-color, #e8a317); font-weight: 500; }
+.file-row .center .title a { text-decoration: none; color: inherit; display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-row .actions { display: flex; justify-content: center; }
+.file-row .item-menu {
+  appearance: none; border: 1px solid var(--g2-color);
+  background: color-mix(in srgb, var(--g1-color) 38%, transparent);
+  color: var(--fg-color);
+  border-radius: 8px; width: 28px; height: 28px; line-height: 26px;
+  text-align: center; cursor: pointer;
+  transition: background-color 160ms ease, box-shadow 180ms ease, transform 120ms ease;
+}
+
+@media (hover: none) {
+  .file-row .item-menu { opacity: 1; }
+}
+
+/* List thumbs are tighter — keep dots inset from the plate edge. */
+.file-list .listing-thumb .listing-accent-dots {
+  left: 5px;
+  top: 5px;
+}
+.file-list .listing-thumb.size-S .listing-accent-dots {
+  left: 3px;
+  top: 3px;
+}
+.file-list .listing-thumb.size-XL .listing-accent-dots {
+  left: 7px;
+  top: 7px;
+}
+
+@media (max-width: 800px) {
+  .file-row { grid-template-columns: 36px 1fr 40px; grid-template-areas: 'thumb name actions' 'thumb meta actions'; row-gap: 4px; }
+  .file-row .thumb { width: 36px; }
+  .file-row .thumb .icon { width: 36px; height: 36px; }
+}

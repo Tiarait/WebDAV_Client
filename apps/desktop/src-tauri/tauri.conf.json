@@ -1,0 +1,73 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "WebDAV Client",
+  "version": "0.1.0",
+  "identifier": "com.tiarapps.webdavclient",
+  "build": {
+    "beforeDevCommand": "npm run dev -w @webdav-client/desktop",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build -w @webdav-client/desktop",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "WebDAV Client",
+        "label": "main",
+        "width": 1200,
+        "height": 800,
+        "resizable": true,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$TEMP/webdav-client-open/**"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "WebDAV file browser by TiarApps",
+    "longDescription": "Connect to WebDAV servers, browse dual panes, upload and download files, preview and edit text, and manage transfers — with native HTTP, OS keychain, and Finder/Explorer drag-and-drop.",
+    "copyright": "Copyright © 2026 TiarApps",
+    "publisher": "TiarApps",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/henry.w@example.net",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "dmg": {
+        "appPosition": {
+          "x": 180,
+          "y": 220
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 220
+        }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    }
+  }
+}

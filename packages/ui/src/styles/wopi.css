@@ -1,0 +1,2 @@
+/* WOPI-specific styles (uses generic preview styles from editor.css) */
+#wopi_frame { width: 100%; height: 100%; border: none; }
