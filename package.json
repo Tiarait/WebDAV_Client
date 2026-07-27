@@ -10,6 +10,7 @@
     "dev": "npm run dev -w @webdav-client/web",
     "dev:cli": "npm run dev -w @webdav-client/cli",
     "dev:desktop": "npm run tauri:dev -w @webdav-client/desktop",
+    "build:desktop-deps": "npm run build -w @webdav-client/core && npm run build -w @webdav-client/platform-api && npm run build -w @webdav-client/platform-web",
     "build:desktop": "node scripts/build-desktop.mjs",
     "build:desktop:macos": "node scripts/build-desktop.mjs --os macos",
     "build:desktop:windows": "node scripts/build-desktop.mjs --os windows",

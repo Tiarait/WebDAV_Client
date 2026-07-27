@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run dev -w @webdav-client/desktop",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build -w @webdav-client/desktop",
+    "beforeBuildCommand": "npm run build:desktop-deps --prefix ../.. && npm run build",
     "frontendDist": "../dist"
   },
   "app": {

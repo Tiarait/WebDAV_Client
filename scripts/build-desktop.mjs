@@ -185,6 +185,19 @@ const tauriArgs = ['tauri', 'build', '--target', triple, ...args.passthrough]
 
 console.log(`Building desktop: os=${osKey} arch=${archKey} target=${triple}`)
 console.log(`Expected packages: ${spec.outHint}`)
+
+// Packages export ./dist (gitignored); required after clean / on fresh CI checkout
+console.log('$ npm run build:desktop-deps\n')
+const deps = spawnSync('npm', ['run', 'build:desktop-deps'], {
+  cwd: root,
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+  env: process.env,
+})
+if ((deps.status ?? 1) !== 0) {
+  process.exit(deps.status ?? 1)
+}
+
 console.log(`$ npx ${tauriArgs.join(' ')}\n`)
 
 const result = spawnSync('npx', tauriArgs, {
