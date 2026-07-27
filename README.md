@@ -1,3 +1,5 @@
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Tiarait/WebDAV_Client)
+
 # WebDAV Client
 
 A cross-platform WebDAV client for the web and desktop.
