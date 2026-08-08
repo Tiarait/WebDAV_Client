@@ -1,0 +1,149 @@
+/* About — product card from BrandCredit / connect stage */
+
+dialog.wd-about-dialog {
+  width: min(400px, calc(100vw - 32px));
+  max-width: min(400px, calc(100vw - 32px));
+}
+
+form.wd-about {
+  padding: 0;
+  background: transparent;
+}
+
+.wd-about-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 28px 24px 18px;
+  background:
+    radial-gradient(
+      120% 80% at 50% -10%,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--g2-color) 88%, transparent) 0%,
+      color-mix(in srgb, var(--g1-color) 92%, transparent) 100%
+    );
+  border-bottom: 1px solid color-mix(in srgb, var(--fg-color) 8%, transparent);
+}
+
+.wd-about-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.wd-about-icon {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow:
+    0 12px 32px color-mix(in srgb, #000 28%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--fg-color) 10%, transparent);
+  margin-bottom: 14px;
+}
+
+.wd-about-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg-color);
+  line-height: 1.2;
+}
+
+.wd-about-ver {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--fg-color) 55%, transparent);
+}
+
+.wd-about-tagline {
+  margin: 10px 0 0;
+  max-width: 16rem;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--fg-color) 62%, transparent);
+}
+
+.wd-about-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 14px 6px;
+}
+
+.wd-about-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--g2-color) 45%, transparent);
+  color: var(--fg-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease;
+}
+
+.wd-about-link:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.wd-about-link:active {
+  transform: scale(0.985);
+}
+
+.wd-about-link-icon {
+  flex: none;
+  opacity: 0.72;
+}
+
+.wd-about-link-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wd-about-link-text strong {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.wd-about-link-text span {
+  font-size: 0.78rem;
+  color: color-mix(in srgb, var(--fg-color) 55%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wd-about-link-chevron {
+  flex: none;
+  opacity: 0.35;
+}
+
+.wd-about-foot {
+  margin: 0;
+  padding: 4px 22px 20px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+  color: color-mix(in srgb, var(--fg-color) 48%, transparent);
+}

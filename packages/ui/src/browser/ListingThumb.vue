@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { DavClient, DavResource } from '@webdav-client/core';
 import { fileExtLabel, folderIconId } from '../format.js';
 import { fileTypeIconId, fileTypeKind } from '../format/fileTypeIcon.js';
 import {
   canListingThumb,
+  forgetListingThumb,
   loadListingThumb,
   peekListingThumb,
 } from '../listing/thumbLoader.js';
+import { platformKey } from '../composables/platformKey.js';
 import type { ViewSize } from './viewMode.js';
 
 const props = defineProps<{
@@ -24,10 +26,14 @@ const props = defineProps<{
   serverColor?: string | null;
 }>();
 
+const platform = inject(platformKey, null);
+
 const rootEl = ref<HTMLElement | null>(null);
 const previewUrl = ref<string | null>(null);
 const loading = ref(false);
 const failed = ref(false);
+/** After a direct http(s) thumb fails, retry once via authenticated blob GET. */
+const preferBlob = ref(false);
 
 let io: IntersectionObserver | null = null;
 let abort: AbortController | null = null;
@@ -44,31 +50,81 @@ const shortExt = () => {
 const typeKind = computed(() => fileTypeKind(props.item.name));
 const typeIcon = computed(() => fileTypeIconId(props.item.name));
 
+/** Video placeholder when thumbs are on but no frame was captured. */
+const showVideoPoster = computed(
+  () =>
+    !!props.enablePreview &&
+    !props.back &&
+    !props.item.isDir &&
+    !previewUrl.value &&
+    typeKind.value === 'video',
+);
+
+/** Real thumb for video/audio — dim + play so it isn’t mistaken for a photo. */
+const showMediaPlayBadge = computed(
+  () =>
+    !!previewUrl.value &&
+    (typeKind.value === 'video' || typeKind.value === 'audio'),
+);
+
 function stopLoad() {
   abort?.abort();
   abort = null;
   loading.value = false;
 }
 
+function isDirectThumbUrl(url: string): boolean {
+  return (
+    /^https?:/i.test(url) ||
+    url.startsWith('/') ||
+    /\/webdav-proxy/i.test(url)
+  );
+}
+
+function onThumbError() {
+  const url = previewUrl.value;
+  if (
+    url &&
+    isDirectThumbUrl(url) &&
+    !preferBlob.value &&
+    props.client
+  ) {
+    forgetListingThumb(props.item, props.client);
+    preferBlob.value = true;
+    previewUrl.value = null;
+    failed.value = false;
+    if (visible && props.enablePreview) void startLoad();
+    return;
+  }
+  previewUrl.value = null;
+  failed.value = true;
+}
+
 async function startLoad() {
   if (!props.enablePreview || !props.client || props.item.isDir) return;
   if (!canListingThumb(props.item) || failed.value) return;
-  const cached = peekListingThumb(props.item);
-  if (cached) {
-    previewUrl.value = cached;
-    return;
+  if (!preferBlob.value) {
+    const cached = peekListingThumb(props.item, props.client);
+    if (cached) {
+      previewUrl.value = cached;
+      return;
+    }
   }
   stopLoad();
-  abort = new AbortController();
+  const ac = new AbortController();
+  abort = ac;
   loading.value = true;
   try {
-    const url = await loadListingThumb(props.client, props.item, abort.signal);
-    if (!abort.signal.aborted) {
-      previewUrl.value = url;
-      if (!url) failed.value = true;
-    }
+    const url = await loadListingThumb(props.client, props.item, ac.signal, {
+      platform,
+      preferBlob: preferBlob.value,
+    });
+    // stopLoad() / a newer startLoad may have replaced `abort` while we awaited.
+    if (abort !== ac || ac.signal.aborted) return;
+    previewUrl.value = url;
+    if (!url) failed.value = true;
   } finally {
-    if (!abort?.signal.aborted) loading.value = false;
+    if (abort === ac) loading.value = false;
   }
 }
 
@@ -100,11 +156,12 @@ function teardownObserver() {
 function syncPreview() {
   stopLoad();
   failed.value = false;
+  preferBlob.value = false;
   if (!props.enablePreview) {
     previewUrl.value = null;
     return;
   }
-  previewUrl.value = peekListingThumb(props.item);
+  previewUrl.value = peekListingThumb(props.item, props.client);
   ensureObserver();
   if (visible) void startLoad();
 }
@@ -142,6 +199,8 @@ onBeforeUnmount(() => {
     :class="{
       'is-dir': back || item.isDir,
       'has-preview': !!previewUrl,
+      'is-video-poster': showVideoPoster,
+      'is-media-thumb': showMediaPlayBadge,
       'is-loading': loading,
       tagged: !!tagColor && !back,
       'has-tag-dot': (!!tagColor || !!serverColor) && !back,
@@ -153,13 +212,29 @@ onBeforeUnmount(() => {
         : undefined
     "
   >
-    <img
-      v-if="previewUrl"
-      class="listing-thumb-img"
-      :src="previewUrl"
-      alt=""
-      draggable="false"
-    />
+    <template v-if="previewUrl">
+      <img
+        class="listing-thumb-img"
+        :src="previewUrl"
+        alt=""
+        draggable="false"
+        @error="onThumbError"
+      />
+      <span
+        v-if="showMediaPlayBadge"
+        class="listing-media-play-badge"
+        aria-hidden="true"
+      >
+        <span class="listing-video-play" />
+      </span>
+    </template>
+    <span
+      v-else-if="showVideoPoster"
+      class="listing-video-poster"
+      aria-hidden="true"
+    >
+      <span class="listing-video-play" />
+    </span>
     <template v-else>
       <span
         v-if="back || item.isDir"

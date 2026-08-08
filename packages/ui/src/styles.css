@@ -16,6 +16,8 @@
 @import "./styles/settings.css";
 @import "./styles/logs.css";
 @import "./styles/qr-dialog.css";
+@import "./styles/server-health.css";
+@import "./styles/about.css";
 
 /* Pred CSS uses both --accent-2 and --accent2 */
 :root,

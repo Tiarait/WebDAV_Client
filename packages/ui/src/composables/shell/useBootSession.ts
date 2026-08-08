@@ -11,15 +11,22 @@ import {
 import type { useServerConnect, ConnectPrefill } from './useServerConnect.js';
 import { resolveDavBaseUrl } from '../resolveDavBaseUrl.js';
 import {
+  davMountPathname,
   findServerByHost,
   parseLocationHash,
 } from '../locationHash.js';
 import type { SettingsCategory } from '../../browser/settingsCategories.js';
 import { t } from '../../i18n/index.js';
+import { readHostUserName } from '../hostUser.js';
 
 type Dav = ReturnType<typeof useDavSession>;
 type Servers = ReturnType<typeof useServersRegistry>;
 type ServerConnect = ReturnType<typeof useServerConnect>;
+
+function endBootSplash() {
+  document.documentElement.classList.remove('wd-booting');
+  document.getElementById('wd-boot')?.remove();
+}
 
 /**
  * First-load session restore: auto-connect / hash target / last active server.
@@ -37,9 +44,10 @@ export function useBootSession(opts: {
   connectPrefill: Ref<ConnectPrefill>;
   enterSettings: (category?: SettingsCategory) => void;
   openTagFilter: (color: import('../useItemTags.js').TagColor) => Promise<void>;
-  writeLocationHash: () => void;
+  writeLocationHash: (mode?: 'push' | 'replace') => void;
   applyLocationHash: () => Promise<void>;
   isApplyingHash: () => boolean;
+  normalizeLocationForMount: () => boolean;
 }) {
   const {
     platform,
@@ -56,13 +64,17 @@ export function useBootSession(opts: {
     writeLocationHash,
     applyLocationHash,
     isApplyingHash,
+    normalizeLocationForMount,
   } = opts;
 
   onMounted(() => {
     void (async () => {
-      if (autoTried.value || dav.session.value) {
+      // Read once so TS does not narrow `dav.session` to null for the rest of boot
+      // (session is assigned later after await connect).
+      const hadSession = dav.session.value != null;
+      if (autoTried.value || hadSession) {
         sessionRestoring.value = false;
-        document.documentElement.classList.remove('wd-booting');
+        endBootSplash();
         return;
       }
       autoTried.value = true;
@@ -95,9 +107,15 @@ export function useBootSession(opts: {
       };
 
       try {
+        // Config is known here — strip mount echoes (`#/webdav`) and pin
+        // pathname to the DAV mount (`/webdav/#/…`) before connect.
+        normalizeLocationForMount();
+
+        const mount = davMountPathname(platform.config.davBaseUrl);
         const hashTarget = parseLocationHash(
           window.location.hash,
           servers.servers.value,
+          { davMount: mount },
         );
         const bootPath =
           hashTarget?.tag || hashTarget?.settings ? '/' : hashTarget?.path;
@@ -114,22 +132,30 @@ export function useBootSession(opts: {
 
         const rawUrl = platform.config.davBaseUrl?.trim();
         const url = rawUrl ? resolveDavBaseUrl(rawUrl) : '';
-        const davUser = platform.config.davUser?.trim() || '';
+        const hostUser = readHostUserName();
+        if (hostUser) platform.config.davUser = hostUser;
+        const davUser = hostUser || platform.config.davUser?.trim() || '';
         const davPassword = platform.config.davPassword ?? '';
         const locked = !!platform.config.builtinLocked && !!url;
-        const defaultLabel = t('ConnectTitle');
+        const brandName = platform.config.appName?.trim() || t('ConnectTitle');
+        const defaultLabel = brandName;
 
         if (url && locked) {
           const existing = servers.servers.value.find((s) => s.id === BUILTIN_SERVER_ID);
           const storedPw = existing ? await servers.getPassword(BUILTIN_SERVER_ID) : '';
           // Config credentials seed / override when set; empty config keeps saved login.
+          // Host userName wins over a stale localStorage "anonymous".
           const user = davUser || existing?.user || '';
           const password = davPassword || storedPw || '';
           const host = hostLabel(url);
-          const label =
-            existing?.label?.trim() && existing.label !== host
-              ? existing.label
-              : defaultLabel;
+          const existingLabel = existing?.label?.trim() || '';
+          // Prefer host brand (PRO / FS) over stale embed default labels.
+          const staleLabel =
+            !existingLabel ||
+            existingLabel === host ||
+            existingLabel === t('ConnectTitle') ||
+            /^WebDAV FS( PRO)?$/i.test(existingLabel);
+          const label = staleLabel ? defaultLabel : existingLabel;
           await servers.upsert({
             id: BUILTIN_SERVER_ID,
             url,
@@ -139,6 +165,38 @@ export function useBootSession(opts: {
             locked: true,
           });
           connectPrefill.value = { url, user, label };
+        }
+
+        // `#/other-host/path` must win over auto-connect to this page's DAV —
+        // otherwise we open the path on the wrong server and rewrite the hash
+        // to a short `#/path` (same-origin), dropping the deep-link host.
+        const hashOtherHost = (() => {
+          if (!hashTarget?.host || !url) return hashTarget?.host || null;
+          const autoHost = hostLabel(url);
+          return hashTarget.host.toLowerCase() === autoHost.toLowerCase()
+            ? null
+            : hashTarget.host;
+        })();
+
+        if (hashOtherHost) {
+          const rec = findServerByHost(servers.servers.value, hashOtherHost);
+          if (rec) {
+            await serverConnect.onActivateServer(rec.id, {
+              silent: true,
+              path: hashTarget?.path || '/',
+              openSettingsOnFail: false,
+            });
+            await finishBootHash();
+            return;
+          }
+          // Unknown host in hash: keep URL + prefill, don't land path on builtin.
+          connectPrefill.value = {
+            url: `http://${hashOtherHost}/`,
+            user: '',
+            label: hashOtherHost,
+          };
+          await finishBootHash();
+          return;
         }
 
         if (url && platform.config.autoConnect) {
@@ -169,10 +227,12 @@ export function useBootSession(opts: {
             },
           );
           if (locked) {
+            const connectedUser =
+              dav.session.value?.username || davUser || user;
             await servers.upsert({
               id: BUILTIN_SERVER_ID,
               url,
-              user,
+              user: connectedUser,
               password,
               label,
               locked: true,
@@ -182,35 +242,34 @@ export function useBootSession(opts: {
           return;
         }
 
-        if (hashTarget?.host) {
-          const rec = findServerByHost(servers.servers.value, hashTarget.host);
-          if (rec) {
-            await serverConnect.onActivateServer(rec.id, {
-              silent: true,
-              path: hashTarget.path,
-            });
-            await finishBootHash();
-            return;
-          }
-        }
-
         const id = servers.activeId.value;
         if (id) {
           await serverConnect.onActivateServer(id, {
             silent: true,
             path: bootPath,
+            openSettingsOnFail: false,
           });
         }
         await finishBootHash();
       } finally {
         await nextTick();
         sessionRestoring.value = false;
-        document.documentElement.classList.remove('wd-booting');
-        writeLocationHash();
-        window.addEventListener('hashchange', () => {
-          if (isApplyingHash()) return;
-          void applyLocationHash();
-        });
+        endBootSplash();
+        writeLocationHash('replace');
+        // pushState navigations: Back/Forward → popstate (+ often hashchange).
+        // Coalesce so we do not apply the same hash twice in one tick.
+        let applyQueued = false;
+        const onHistoryNav = () => {
+          if (isApplyingHash() || applyQueued) return;
+          applyQueued = true;
+          queueMicrotask(() => {
+            applyQueued = false;
+            if (isApplyingHash()) return;
+            void applyLocationHash();
+          });
+        };
+        window.addEventListener('popstate', onHistoryNav);
+        window.addEventListener('hashchange', onHistoryNav);
       }
     })();
   });

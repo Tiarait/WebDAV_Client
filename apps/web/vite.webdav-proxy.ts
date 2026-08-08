@@ -1,7 +1,10 @@
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DAV_PROXY_PREFIX } from '@webdav-client/platform-api';
-import { handleDavProxy } from '@webdav-client/proxy';
+import {
+  formatUpstreamFetchError,
+  handleDavProxy,
+} from '@webdav-client/proxy';
 
 /** Dev middleware — same handler as apps/cli. */
 export function webdavProxyPlugin(): Plugin {
@@ -13,8 +16,11 @@ export function webdavProxyPlugin(): Plugin {
         try {
           await handleDavProxy(req as IncomingMessage, res as ServerResponse);
         } catch (e) {
-          res.statusCode = 502;
-          res.end(e instanceof Error ? e.message : String(e));
+          if (!res.headersSent) {
+            res.statusCode = 502;
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.end(formatUpstreamFetchError(e));
+          }
         }
       });
     },

@@ -39,10 +39,14 @@ const props = defineProps<{
   showServerPicker?: boolean;
   servers?: { id: string; label: string; color?: string | null }[];
   serverId?: string | null;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
 }>();
 
 const emit = defineEmits<{
   home: [];
+  back: [];
+  forward: [];
   refresh: [];
   setView: [mode: ViewMode];
   setViewSize: [size: ViewSize];
@@ -61,6 +65,7 @@ const emit = defineEmits<{
   selDelete: [];
   selSelectAll: [];
   selClear: [];
+  selProperties: [];
   folderProperties: [];
   folderQr: [];
   downloadAll: [];
@@ -341,6 +346,24 @@ watch(
     <div class="tb-left">
       <button
         type="button"
+        class="tb-btn tb-back"
+        data-icon="chevron-left"
+        :aria-label="t('Back')"
+        :title="t('Back')"
+        :disabled="busy || !canGoBack"
+        @click="emit('back')"
+      />
+      <button
+        type="button"
+        class="tb-btn tb-forward"
+        data-icon="chevron-right"
+        :aria-label="t('Forward')"
+        :title="t('Forward')"
+        :disabled="busy || !canGoForward"
+        @click="emit('forward')"
+      />
+      <button
+        type="button"
         class="tb-btn tb-home"
         data-icon="home"
         :aria-label="t('Home')"
@@ -430,6 +453,7 @@ watch(
       @delete="emit('selDelete')"
       @select-all="emit('selSelectAll')"
       @clear="emit('selClear')"
+      @properties="emit('selProperties')"
     />
     <SearchToolbar
       ref="searchBarRef"

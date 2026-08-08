@@ -147,6 +147,8 @@ export function useSettingsIO(opts: {
           color: s.color,
           lastPath,
           password: password || undefined,
+          kind: s.kind,
+          folderArchive: s.folderArchive,
         };
       }),
     );

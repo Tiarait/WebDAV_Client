@@ -1,6 +1,6 @@
 /** Shared helpers for the transfer dock (upload + download). */
 
-export type TransferDirection = 'upload' | 'download';
+export type TransferDirection = 'upload' | 'download' | 'xfer';
 
 export type TransferFilter = 'active' | 'finished';
 
@@ -9,7 +9,9 @@ export function isTransferActiveStatus(status: string): boolean {
     status === 'wait' ||
     status === 'uploading' ||
     status === 'downloading' ||
-    status === 'saving'
+    status === 'saving' ||
+    status === 'copying' ||
+    status === 'deleting'
   );
 }
 

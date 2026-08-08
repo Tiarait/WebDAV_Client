@@ -38,6 +38,9 @@ export interface ShellHotkeysDeps {
   /** Navigate one level up (parent folder / archive). */
   goUp: () => void;
   goHome: () => void;
+  /** Folder history Back / Forward (Alt+← / Alt+→). */
+  goBack?: () => void;
+  goForward?: () => void;
   /** Focused dual-pane selection / refresh context. */
   getFocusCtx?: () => HotkeyFocusCtx;
 }
@@ -66,6 +69,8 @@ export function bindShellHotkeys(deps: ShellHotkeysDeps) {
     goUp,
     goHome,
   } = deps;
+  const goBack = deps.goBack;
+  const goForward = deps.goForward;
 
   function focusCtx(): HotkeyFocusCtx {
     return (
@@ -124,6 +129,27 @@ export function bindShellHotkeys(deps: ShellHotkeysDeps) {
     if (e.key === 'Home' && !mod && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       goHome();
+      return;
+    }
+
+    if (
+      e.altKey &&
+      !mod &&
+      !e.shiftKey &&
+      (e.key === 'ArrowLeft' || e.key === 'Left')
+    ) {
+      e.preventDefault();
+      goBack?.();
+      return;
+    }
+    if (
+      e.altKey &&
+      !mod &&
+      !e.shiftKey &&
+      (e.key === 'ArrowRight' || e.key === 'Right')
+    ) {
+      e.preventDefault();
+      goForward?.();
       return;
     }
 

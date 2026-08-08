@@ -1,5 +1,6 @@
 import { DavError, joinPath, type DavClient } from '@webdav-client/core';
 import { errorMessage } from '../format.js';
+import { putFileWithXhrProgress } from './putWithProgress.js';
 
 export type UploadStatus = 'wait' | 'uploading' | 'done' | 'failed' | 'canceled';
 
@@ -15,6 +16,10 @@ export interface UploadRow {
   size?: number;
   /** Epoch ms when this row entered `uploading`. */
   startedAt?: number;
+  /** DAV folder to open when the user clicks a successful row. */
+  destFolder?: string;
+  /** Server that received the upload (null = primary/active at enqueue time). */
+  destServerId?: string | null;
 }
 
 export interface UploadEntry {
@@ -158,6 +163,14 @@ export interface UploadPoolCtx {
   nativePathUpload?: NativePathUploadFn;
   /** Prefer native upload when `file.size >=` this (default 8 MiB). */
   nativeThreshold?: number;
+  /**
+   * Rewrite absolute PUT URL/headers for browser proxy (webdav-fs / api-dav).
+   * When set, browser File uploads use XHR + upload progress instead of fetch.
+   */
+  adaptBrowserPut?: (
+    absoluteUrl: string,
+    headers: Record<string, string>,
+  ) => { url: string; headers: Record<string, string> };
 }
 
 function guessContentType(name: string): string {
@@ -201,7 +214,7 @@ export async function runUploadPool(
       const controller = new AbortController();
       ctx.controllers.set(entry.id, controller);
       row.status = 'uploading';
-      row.progress = 2;
+      row.progress = 0;
       row.startedAt = Date.now();
       row.error = undefined;
       try {
@@ -223,7 +236,7 @@ export async function runUploadPool(
             contentType,
             signal: controller.signal,
             onProgress(pct) {
-              row.progress = Math.max(2, Math.min(99, pct));
+              row.progress = Math.max(0, Math.min(99, pct));
             },
           });
           row.progress = 100;
@@ -238,14 +251,32 @@ export async function runUploadPool(
               headers: prepared.headers,
               signal: controller.signal,
               onProgress(pct) {
-                row.progress = Math.max(2, Math.min(99, pct));
+                row.progress = Math.max(0, Math.min(99, pct));
               },
             });
           } else {
-            await ctx.client.put(entry.destPath, entry.file, {
-              contentType,
-              signal: controller.signal,
-            });
+            const prepared = ctx.client.preparePut(entry.destPath, { contentType });
+            const adapted = ctx.adaptBrowserPut
+              ? ctx.adaptBrowserPut(prepared.url, prepared.headers)
+              : prepared;
+            // Prefer XHR only through same-origin proxy (upload.onprogress).
+            // Direct remote XHR needs CORS; use DavClient transport instead.
+            if (ctx.adaptBrowserPut && typeof XMLHttpRequest !== 'undefined') {
+              await putFileWithXhrProgress({
+                url: adapted.url,
+                headers: adapted.headers,
+                body: entry.file,
+                signal: controller.signal,
+                onProgress(pct) {
+                  row.progress = Math.max(0, Math.min(99, pct));
+                },
+              });
+            } else {
+              await ctx.client.put(entry.destPath, entry.file, {
+                contentType,
+                signal: controller.signal,
+              });
+            }
           }
           row.progress = 100;
         } else {

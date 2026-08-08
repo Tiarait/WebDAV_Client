@@ -19,6 +19,7 @@ Use it in a browser or install the native desktop app on macOS or Windows. The s
 * CLI proxy for environments where browser access to WebDAV is restricted
 * Shared Vue 3 UI across platforms
 * TypeScript monorepo with platform-specific adapters
+* Optional embed into a host app (static assets + runtime config)
 
 ## Screenshots
 
@@ -78,6 +79,26 @@ http://127.0.0.1:5173
 ```
 
 The development server includes the `/api/dav` proxy.
+
+### Embed into a host app (optional)
+
+Build a host-oriented SPA (for example WebDAV FS APK):
+
+```bash
+npm run build:embed-assets
+# → apps/web/dist-embed/
+
+npm run copy:embed-assets -- /path/to/…/assets/client
+```
+
+Defaults come from `apps/web/embed.webdavfs.json` (`uiBase: /~assets~/`). The host can override them at runtime via `/config-js`.
+
+For a generic static deploy, edit `apps/web/embed.config.json` and run:
+
+```bash
+npm run build:embed -w @webdav-client/web
+# → apps/web/dist/
+```
 
 ### CLI proxy
 

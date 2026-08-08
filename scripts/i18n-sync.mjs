@@ -101,16 +101,25 @@ function collectUsedKeys() {
   const used = new Set();
   const files = walkDir(uiSrc);
   const tRe = /\bt\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
-  const labelRe = /labelKey:\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
+  // Settings / palette metadata keys (not always wrapped in t()).
+  const metaRe = /(?:labelKey|descKey|titleKey):\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
 
   for (const file of files) {
     if (file.includes('/i18n/extras.ts')) continue;
     const src = fs.readFileSync(file, 'utf8');
-    for (const re of [tRe, labelRe]) {
+    for (const re of [tRe, metaRe]) {
       let m;
       while ((m = re.exec(src))) {
         const key = m[2].replace(/\\'/g, "'").replace(/\\"/g, '"');
-        if (key && !key.includes('/') && !key.startsWith('.')) used.add(key);
+        // Skip import-like paths; allow normal copy with slashes (e.g. and/or, size/folder).
+        if (
+          !key ||
+          key.startsWith('.') ||
+          /\.(?:ts|js|vue|mjs|cjs|json)(?:$|[?#])/.test(key)
+        ) {
+          continue;
+        }
+        used.add(key);
       }
     }
   }

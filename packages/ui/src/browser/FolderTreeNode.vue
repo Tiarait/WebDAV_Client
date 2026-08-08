@@ -57,6 +57,7 @@ function asResource(node: TreeNode): DavResource {
     created: null,
     permissions: null,
     childCount: node.childCount,
+    hasPreview: null,
     quotaAvailable: null,
     quotaUsed: null,
   };

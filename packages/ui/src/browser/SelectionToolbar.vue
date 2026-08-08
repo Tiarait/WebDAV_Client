@@ -18,6 +18,7 @@ const emit = defineEmits<{
   delete: [];
   selectAll: [];
   clear: [];
+  properties: [];
 }>();
 </script>
 
@@ -73,6 +74,15 @@ const emit = defineEmits<{
         :aria-label="t('Delete')"
         :title="t('Delete')"
         @click="emit('delete')"
+      />
+      <button
+        type="button"
+        class="tb-btn"
+        data-icon="info"
+        data-action="multi-properties"
+        :aria-label="t('Properties')"
+        :title="t('Properties')"
+        @click="emit('properties')"
       />
     </div>
     <div class="sel-end">

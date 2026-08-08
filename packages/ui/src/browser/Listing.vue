@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, watch } from 'vue';
+import { computed, inject } from 'vue';
 import type { DavClient, DavResource } from '@webdav-client/core';
 import { formatBytes, itemMetaLine } from '../format.js';
 import { t, useI18n } from '../i18n/index.js';
 import { changedPaths } from '../listing/etagFlags.js';
-import { clearListingThumbs } from '../listing/thumbLoader.js';
 import { itemTagsKey } from '../composables/metaKeys.js';
 import { tagHex } from '../composables/useItemTags.js';
 import { listingGesturesSuppressed } from './dismissOutside.js';
@@ -30,17 +29,27 @@ const props = defineProps<{
   renameOnNameClick?: boolean;
   /** When `menu`, plain click opens the item context menu instead of preview/download. */
   fileOpenAction?: 'preview' | 'download' | 'browser' | 'menu';
-  /** Load image thumbs at medium (L) size. XL always; S never. */
+  /** Load image / video / audio thumbs at medium (L) size. XL always; S never. */
   mediumSizePreviews?: boolean;
+  /** Show parent-folder “Back” row (default on). */
+  showListingBack?: boolean;
   /** Force tag color for all rows (tag-browse mode). */
   tagColorOverride?: string | null;
   /** Server accent hex per item (tag-browse). */
   serverColorFor?: ((item: DavResource) => string | null) | null;
+  /** Show Download on folders (server-side ZIP). */
+  canFolderZip?: boolean;
 }>();
+
+/** Parent path for the listing Back row — null when disabled in settings. */
+const listingBackPath = computed(() =>
+  props.showListingBack === false ? null : props.parentPath,
+);
 
 const emit = defineEmits<{
   open: [path: string];
   previewOpen: [item: DavResource];
+  openExternal: [item: DavResource];
   download: [item: DavResource];
   delete: [item: DavResource];
   rename: [item: DavResource];
@@ -158,24 +167,24 @@ function onRowEnter(item: DavResource) {
 }
 
 function onBackClick(e: MouseEvent) {
-  if (props.busy || props.selectionActive) return;
+  if (props.busy || props.selectionActive || listingBackPath.value == null) return;
   if (props.doubleClickToOpen) {
     e.preventDefault();
     return;
   }
-  emit('open', props.parentPath!);
+  emit('open', listingBackPath.value);
 }
 
 function onBackDblClick(e: MouseEvent) {
-  if (props.busy || props.selectionActive) return;
+  if (props.busy || props.selectionActive || listingBackPath.value == null) return;
   if (!props.doubleClickToOpen) return;
   e.preventDefault();
-  emit('open', props.parentPath!);
+  emit('open', listingBackPath.value);
 }
 
 function onBackEnter() {
-  if (props.selectionActive || props.busy) return;
-  emit('open', props.parentPath!);
+  if (props.selectionActive || props.busy || listingBackPath.value == null) return;
+  emit('open', listingBackPath.value);
 }
 
 function onRowContextMenu(e: MouseEvent, item: DavResource) {
@@ -225,11 +234,6 @@ const thumbsEnabled = computed(() => {
   if (props.viewSize === 'L') return !!props.mediumSizePreviews;
   return false;
 });
-
-watch(
-  () => props.parentPath,
-  () => clearListingThumbs(),
-);
 </script>
 
 <template>
@@ -237,9 +241,9 @@ watch(
 
   <div v-else-if="viewMode === 'list'" class="file-list" :data-size="viewSize" :data-i18n="locale">
     <div
-      v-if="parentPath != null"
+      v-if="listingBackPath != null"
       class="file-row dir back-row"
-      :data-uri="parentPath"
+      :data-uri="listingBackPath"
       role="button"
       tabindex="0"
       @click="onBackClick"
@@ -247,8 +251,8 @@ watch(
       @keydown.enter="onBackEnter"
     >
       <ListingThumb back :view-size="viewSize" :item="{
-          href: parentPath!,
-          path: parentPath!,
+          href: listingBackPath!,
+          path: listingBackPath!,
           name: '..',
           isDir: true,
           size: null,
@@ -258,12 +262,13 @@ watch(
           created: null,
           permissions: null,
           childCount: null,
+          hasPreview: null,
           quotaAvailable: null,
           quotaUsed: null,
         }" />
       <div class="center">
         <div class="title">
-          <a :href="parentPath!" draggable="false" @click.prevent.stop="onBackClick">
+          <a :href="listingBackPath!" draggable="false" @click.prevent.stop="onBackClick">
             {{ t('Back') }}
           </a>
         </div>
@@ -319,8 +324,10 @@ watch(
           :item="item"
           :selected="isSelected(item)"
           :read-only="archiveOpen"
+          :can-folder-zip="canFolderZip"
           @open="onMenuOpen"
           @preview-open="emit('previewOpen', $event)"
+          @open-external="emit('openExternal', $event)"
           @download="emit('download', $event)"
           @delete="emit('delete', $event)"
           @rename="emit('rename', $event)"
@@ -339,9 +346,9 @@ watch(
 
   <div v-else class="file-grid" :data-size="viewSize" :data-i18n="locale">
     <div
-      v-if="parentPath != null"
+      v-if="listingBackPath != null"
       class="file-card dir back-row"
-      :data-uri="parentPath"
+      :data-uri="listingBackPath"
       role="button"
       tabindex="0"
       @click="onBackClick"
@@ -350,14 +357,14 @@ watch(
     >
       <a
         class="card-link"
-        :href="parentPath!"
+        :href="listingBackPath!"
         draggable="false"
         @click.prevent.stop="onBackClick"
         @dblclick.prevent.stop="onBackDblClick"
       >
         <ListingThumb back :view-size="viewSize" :item="{
-            href: parentPath!,
-            path: parentPath!,
+            href: listingBackPath!,
+            path: listingBackPath!,
             name: '..',
             isDir: true,
             size: null,
@@ -367,6 +374,7 @@ watch(
             created: null,
             permissions: null,
             childCount: null,
+            hasPreview: null,
             quotaAvailable: null,
             quotaUsed: null,
           }" />
@@ -393,8 +401,10 @@ watch(
         :item="item"
         :selected="isSelected(item)"
         :read-only="archiveOpen"
+        :can-folder-zip="canFolderZip"
         @open="onMenuOpen"
         @preview-open="emit('previewOpen', $event)"
+        @open-external="emit('openExternal', $event)"
         @download="emit('download', $event)"
         @delete="emit('delete', $event)"
         @rename="emit('rename', $event)"

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import type { DownloadToFileResult } from '@webdav-client/platform-api';
 
 async function toBytes(data: Blob | ArrayBuffer | Uint8Array): Promise<Uint8Array> {
   if (data instanceof Uint8Array) return data;
@@ -32,29 +33,77 @@ export async function saveLocalFile(
   });
 }
 
+interface NativeDownloadResult {
+  ok: boolean;
+  canceled?: boolean;
+  path?: string | null;
+  bytesWritten: number;
+  totalBytes?: number | null;
+  error?: string | null;
+}
+
 /**
  * Save dialog + stream GET → disk in Rust (no JS buffer / IPC body).
- * Use for large DAV downloads on desktop.
+ * Pass `resumePath` + `resumeFrom` to append with HTTP Range (no dialog).
+ * `signal` aborts via Rust `cancel_native_transfer` (discards the partial file).
  */
 export async function downloadUrlToFile(options: {
   url: string;
   headers: Record<string, string>;
   fileName: string;
   onProgress?: (pct: number) => void;
-}): Promise<boolean> {
+  signal?: AbortSignal;
+  resumePath?: string;
+  resumeFrom?: number;
+  /** Skip Save dialog — write under OS temp (Open with default app). */
+  toTemp?: boolean;
+  /** After a successful write, open with the OS default handler. */
+  openAfter?: boolean;
+}): Promise<DownloadToFileResult> {
   const progressEvent = `download-progress-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const cancelId = progressEvent;
   const unlisten = await listen<number>(progressEvent, (event) => {
     const pct = typeof event.payload === 'number' ? event.payload : 0;
     options.onProgress?.(pct);
   });
+  const onAbort = () => {
+    void invoke('cancel_native_transfer', { id: cancelId });
+  };
+  if (options.signal?.aborted) {
+    unlisten();
+    return {
+      ok: false,
+      canceled: true,
+      bytesWritten: options.resumeFrom ?? 0,
+      totalBytes: null,
+    };
+  }
+  options.signal?.addEventListener('abort', onAbort, { once: true });
   try {
-    return await invoke<boolean>('download_url_to_file', {
+    const raw = await invoke<NativeDownloadResult>('download_url_to_file', {
       url: options.url,
       headers: options.headers,
       fileName: options.fileName,
       progressEvent,
+      resumePath: options.resumePath ?? null,
+      resumeFrom: options.resumeFrom ?? 0,
+      cancelId,
+      toTemp: !!options.toTemp,
+      openAfter: !!options.openAfter,
     });
+    return {
+      ok: !!raw.ok,
+      canceled: !!raw.canceled || !!options.signal?.aborted,
+      path: raw.path || undefined,
+      bytesWritten: Number(raw.bytesWritten) || 0,
+      totalBytes:
+        raw.totalBytes == null || raw.totalBytes === undefined
+          ? null
+          : Number(raw.totalBytes),
+      error: raw.error || undefined,
+    };
   } finally {
+    options.signal?.removeEventListener('abort', onAbort);
     unlisten();
   }
 }

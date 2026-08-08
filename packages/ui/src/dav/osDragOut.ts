@@ -1,8 +1,10 @@
-import type { DavClient, DavResource } from '@webdav-client/core';
+import { formatBytes, type DavClient, type DavResource } from '@webdav-client/core';
 import { t } from '../i18n/index.js';
 
 /** Soft cap — large files should use Download / Save instead. */
-export const MAX_OS_DRAG_OUT_BYTES = 80 * 1024 * 1024;
+export const MAX_OS_DRAG_OUT_BYTES = 256 * 1024 * 1024;
+/** Per-file cap inside the total budget. */
+export const MAX_OS_DRAG_OUT_FILE_BYTES = 128 * 1024 * 1024;
 
 export type OsDragOutFile = { name: string; data: Uint8Array };
 
@@ -17,6 +19,12 @@ export function osDragOutBlockedReason(entries: DavResource[]): string | null {
   }
   let total = 0;
   for (const f of files) {
+    if (f.size != null && f.size > MAX_OS_DRAG_OUT_FILE_BYTES) {
+      return t(
+        'File is too large to drag out (%s) — use Download instead',
+        formatBytes(f.size),
+      );
+    }
     if (f.size != null && f.size >= 0) total += f.size;
   }
   if (total > MAX_OS_DRAG_OUT_BYTES) {
@@ -36,13 +44,36 @@ export async function loadOsDragOutFiles(
   let total = 0;
   for (const f of files) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (f.size != null && f.size > MAX_OS_DRAG_OUT_FILE_BYTES) {
+      throw new Error(
+        t(
+          'File is too large to drag out (%s) — use Download instead',
+          formatBytes(f.size),
+        ),
+      );
+    }
     const res = await client.get(f.path, signal);
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} for ${f.name}`);
     }
+    const cl = Number(res.headers.get('content-length')) || 0;
+    if (cl > MAX_OS_DRAG_OUT_FILE_BYTES) {
+      try {
+        await res.body?.cancel();
+      } catch {
+        /* ignore */
+      }
+      throw new Error(
+        t(
+          'File is too large to drag out (%s) — use Download instead',
+          formatBytes(cl),
+        ),
+      );
+    }
     const data = new Uint8Array(await res.arrayBuffer());
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     total += data.byteLength;
-    if (total > MAX_OS_DRAG_OUT_BYTES) {
+    if (data.byteLength > MAX_OS_DRAG_OUT_FILE_BYTES || total > MAX_OS_DRAG_OUT_BYTES) {
       throw new Error(t('Files are too large to drag out — use Download instead'));
     }
     out.push({ name: f.name, data });

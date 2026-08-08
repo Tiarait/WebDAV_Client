@@ -19,6 +19,7 @@ const emit = defineEmits<{
   delete: [];
   selectAll: [];
   clear: [];
+  properties: [];
 }>();
 
 const open = ref(false);
@@ -137,6 +138,10 @@ function act(fn: () => void) {
         </li>
         <li data-icon="close" tabindex="0" @click="act(() => emit('clear'))">
           {{ t('Cancel selection') }}
+        </li>
+        <li class="menu-separator" />
+        <li data-icon="info" tabindex="0" @click="act(() => emit('properties'))">
+          {{ t('Properties') }}
         </li>
       </ul>
     </div>

@@ -18,6 +18,8 @@ defineProps([
   'path',
   'items',
   'davClient',
+  'previewClient',
+  'previewItems',
   'relocate',
   'transferPlan',
   'folderProps',
@@ -69,6 +71,7 @@ const emit = defineEmits([
   'previewCut',
   'previewProperties',
   'previewQr',
+  'previewBrowseArchive',
   'promptCancel',
   'promptSubmit',
   'confirmCancel',
@@ -107,11 +110,11 @@ const emit = defineEmits([
   <PropertiesSheet
     :open="folderProps.open"
     :item="folderProps.item"
+    :selection="folderProps.selection"
     :meta="folderProps.meta"
     :stats="folderProps.stats"
     :extras="folderProps.extras"
     :busy="folderProps.busy"
-    :server-label="folderProps.serverLabel"
     :items="items"
     @close="emit('propertiesClose')"
     @navigate="emit('propertiesNavigate', $event)"
@@ -145,8 +148,8 @@ const emit = defineEmits([
   <PreviewSheet
     :open="preview.open"
     :item="preview.item"
-    :client="davClient"
-    :items="items"
+    :client="previewClient !== undefined ? previewClient : davClient"
+    :items="previewItems ?? items"
     :blob-loader="previewBlobLoader"
     :theme="theme"
     @close="emit('previewClose')"
@@ -161,6 +164,7 @@ const emit = defineEmits([
     @cut="emit('previewCut', $event)"
     @properties="emit('previewProperties', $event)"
     @qr="emit('previewQr', $event)"
+    @browse-archive="emit('previewBrowseArchive', $event)"
   />
   <PromptDialog
     :open="prompt.open"

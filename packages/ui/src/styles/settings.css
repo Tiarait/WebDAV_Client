@@ -772,9 +772,124 @@ html[data-connect-page="true"] .connect-fullscreen.ready {
   accent-color: var(--accent);
 }
 
-.wd-preset-palette {
+.wd-settings-choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wd-settings-choice-sample {
+  font-size: 0.78rem;
+  font-weight: 450;
+  opacity: 0.62;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* —— Limits —— */
+.wd-settings-limits-intro {
+  margin: 0 0 18px;
+  max-width: 40rem;
+  line-height: 1.45;
+}
+
+.wd-settings-limits-group {
+  margin-bottom: 18px;
+  padding: 12px 14px 4px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 10%, transparent);
+  background: color-mix(in srgb, var(--g2-color) 35%, transparent);
+}
+
+.wd-settings-limits-group-title {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.62;
+}
+
+.wd-settings-limit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 12px;
+  border-top: 1px solid color-mix(in srgb, var(--fg-color) 8%, transparent);
+}
+
+.wd-settings-limits-group .wd-settings-limit-row:first-of-type {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.wd-settings-limit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.wd-settings-limit-copy strong {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.wd-settings-limit-copy .wd-settings-desc {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.wd-settings-limit-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.wd-settings-limit-input {
+  width: 5.5rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--fg-color) 14%, transparent);
+  background: color-mix(in srgb, var(--g1-color) 80%, transparent);
+  color: var(--fg-color);
   font: inherit;
-  text-align: left;
-  color: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  box-sizing: border-box;
+}
+
+.wd-settings-limit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.wd-settings-limit-unit {
+  min-width: 1.75rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  opacity: 0.55;
+  letter-spacing: 0.02em;
+}
+
+.wd-settings-limits-foot {
+  margin-top: 4px;
+}
+
+@media (max-width: 560px) {
+  .wd-settings-limit-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .wd-settings-limit-control {
+    justify-content: flex-end;
+  }
 }
 

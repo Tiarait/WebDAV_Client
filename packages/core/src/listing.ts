@@ -11,6 +11,7 @@ import {
   pickCreated,
   pickModified,
 } from './props.js';
+import { parseSyncToken } from './syncCollection.js';
 import type { DavListing, DavResource } from './types.js';
 import {
   elementsByLocalName,
@@ -26,6 +27,15 @@ function pickPropstat(node: Element): Element | null {
     if (/200/.test(status) || /404/.test(status)) chosen = propstat;
   }
   return chosen || firstByLocalName(node, 'propstat');
+}
+
+function parseHasPreview(node: Element): boolean | null {
+  const raw = textByLocalName(node, 'has-preview');
+  if (raw == null) return null;
+  const v = raw.trim().toLowerCase();
+  if (v === '1' || v === 'true' || v === 'yes') return true;
+  if (v === '0' || v === 'false' || v === 'no') return false;
+  return null;
 }
 
 function resourceFromNode(
@@ -52,6 +62,7 @@ function resourceFromNode(
     created: pickCreated(node),
     permissions: textByLocalName(node, 'permissions'),
     childCount: isDir && Number.isFinite(childCount) ? childCount : null,
+    hasPreview: isDir ? null : parseHasPreview(node),
     ...quota,
   };
 }
@@ -69,6 +80,7 @@ export function parsePropfindXml(
   const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
   const items: DavResource[] = [];
   let self: DavResource | null = null;
+  let syncToken: string | null = null;
 
   for (const node of elementsByLocalName(doc, 'response')) {
     const hrefText = firstByLocalName(node, 'href')?.textContent;
@@ -80,6 +92,8 @@ export function parsePropfindXml(
 
     if (itemPath.replace(/\/+$/, '') === folderPath.replace(/\/+$/, '')) {
       self = resourceFromNode(node, itemHref, base);
+      const propstat = pickPropstat(node);
+      if (propstat) syncToken = parseSyncToken(propstat);
       continue;
     }
 
@@ -93,5 +107,5 @@ export function parsePropfindXml(
     return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   });
 
-  return { path: folderPath || '/', self, items };
+  return { path: folderPath || '/', self, items, syncToken };
 }

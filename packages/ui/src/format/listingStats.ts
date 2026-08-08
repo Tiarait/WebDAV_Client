@@ -6,6 +6,8 @@ import { t } from '../i18n/index.js';
 export function formatListingStats(
   items: DavResource[],
   quotaAvailable?: number | null,
+  /** When set (quota root), prefer over summed child sizes — those omit nested trees. */
+  quotaUsed?: number | null,
 ): string {
   const files = items.filter((i) => !i.isDir);
   const dirs = items.filter((i) => i.isDir);
@@ -15,7 +17,8 @@ export function formatListingStats(
     t('%d folders', dirs.length),
     t('%d files', files.length),
   ];
-  if (totalSize) parts.push(formatBytes(totalSize));
+  if (quotaUsed != null) parts.push(formatBytes(quotaUsed));
+  else if (totalSize) parts.push(formatBytes(totalSize));
   if (quotaAvailable != null) {
     parts.push(`${t('Free')}: ${formatBytes(quotaAvailable)}`);
   }

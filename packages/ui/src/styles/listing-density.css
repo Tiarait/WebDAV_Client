@@ -271,12 +271,12 @@
   font-size: 1.45rem;
 }
 /* Non-image XL: document plate (glyph + ext footer) — same surface as L */
-.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) {
+.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir):not(.is-video-poster) {
   padding: 16px 20px;
   box-sizing: border-box;
   background: transparent;
 }
-.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type {
+.file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir):not(.is-video-poster) .file-type {
   width: auto;
   height: 100%;
   aspect-ratio: 4 / 5;
@@ -319,6 +319,11 @@
   padding: 10px;
   box-sizing: border-box;
 }
+.file-grid[data-size="XL"] .file-card .listing-thumb.is-video-poster {
+  padding: 0;
+  background: #0a0a0a;
+  box-sizing: border-box;
+}
 .file-grid[data-size="XL"] .file-card .name {
   padding: 12px 14px 0;
   margin-bottom: 6px;
@@ -359,18 +364,18 @@
     border-radius: 12px;
     font-size: 1.15rem;
   }
-  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) {
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir):not(.is-video-poster) {
     padding: 10px 12px;
   }
-  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type {
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir):not(.is-video-poster) .file-type {
     max-width: 96px;
     border-radius: 3px 14px 4px 4px;
   }
-  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type-glyph.icon {
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir):not(.is-video-poster) .file-type-glyph.icon {
     width: 40px !important;
     height: 40px !important;
   }
-  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir) .file-type-ext {
+  .file-grid[data-size="XL"] .file-card .listing-thumb:not(.has-preview):not(.is-dir):not(.is-video-poster) .file-type-ext {
     font-size: 0.7rem;
     padding: 7px 4px;
   }
@@ -459,6 +464,11 @@
 .file-list[data-size="XL"] .file-row .listing-thumb.has-preview {
   background: var(--alpha-checker) 0 0 / 10px 10px;
   padding: 5px;
+  box-sizing: border-box;
+}
+.file-list[data-size="XL"] .file-row .listing-thumb.is-video-poster {
+  padding: 0;
+  background: #0a0a0a;
   box-sizing: border-box;
 }
 .file-list[data-size="XL"] .file-row .listing-thumb.has-preview .listing-thumb-img {

@@ -152,6 +152,10 @@ export interface ShellOverlayProps {
   path: string;
   items: DavResource[];
   davClient: DavClient | null;
+  /** Client for the open preview item (may be secondary-pane server). */
+  previewClient?: DavClient | null;
+  /** Sibling listing for preview ←/→ (pane that owns the previewed file). */
+  previewItems?: DavResource[];
   relocate: {
     open: boolean;
     mode: 'move' | 'copy';
@@ -208,6 +212,8 @@ export interface ShellOverlayEmits {
   previewCopy: [item: DavResource];
   previewCut: [item: DavResource];
   previewProperties: [item: DavResource];
+  previewQr: [item: DavResource];
+  previewBrowseArchive: [item: DavResource];
   promptCancel: [];
   promptSubmit: [value: string];
   confirmCancel: [];
@@ -310,6 +316,8 @@ export interface ShellEmits extends ShellOverlayEmits {
   setDoubleClickToOpen: [on: boolean];
   setRenameOnNameClick: [on: boolean];
   setMediumSizePreviews: [on: boolean];
+  setShowListingBack: [on: boolean];
+  setServerHealthCheck: [on: boolean];
   exportSettings: [includePasswords: boolean];
   importSettings: [file: File];
   treeDelete: [item: DavResource];

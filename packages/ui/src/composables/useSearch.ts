@@ -6,8 +6,6 @@ import { ensureDirSlash } from '../tree/types.js';
 
 const DEBOUNCE_MS = 280;
 const CRAWL_CONCURRENCY = 5;
-const MAX_FOLDERS = 1200;
-const MAX_RESULTS = 500;
 
 export type SearchScope = 'current' | 'all';
 
@@ -37,11 +35,12 @@ export function useSearch() {
   const foldersScanned = ref(0);
   const results = shallowRef<DavResource[]>([]);
   const status = ref('');
-  const truncated = ref(false);
   let runId = 0;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let client: DavClient | null = null;
-  let rootPath = '/';
+  /** Folder the user is viewing — crawl root for scope `current`. */
+  let currentPath = '/';
+  /** Optional seed for instant matches while the first PROPFIND is in flight. */
   let currentItems: DavResource[] = [];
 
   watch(active, (on) => {
@@ -54,7 +53,7 @@ export function useSearch() {
     items: DavResource[];
   }) {
     client = opts.client;
-    rootPath = opts.path;
+    currentPath = opts.path;
     currentItems = opts.items;
   }
 
@@ -105,6 +104,17 @@ export function useSearch() {
       : t('Search stopped');
   }
 
+  /**
+   * Crawl root:
+   * - `current` — this folder + all subfolders (parallel workers)
+   * - `all` — entire server from `/` (parallel workers)
+   * Matches legacy `/client/` search.js behaviour.
+   */
+  function crawlRoot(): string {
+    if (scope.value === 'all') return '/';
+    return ensureDirSlash(currentPath || '/');
+  }
+
   async function runNow() {
     if (!active.value || !client) return;
     const pattern = compileSearchPattern(query.value);
@@ -119,41 +129,38 @@ export function useSearch() {
     stopped.value = false;
     searching.value = true;
     foldersScanned.value = 0;
-    truncated.value = false;
-    results.value = [];
 
-    if (scope.value === 'current') {
-      const matched = sortResults(
-        currentItems.filter((i) => nameMatches(i.name, pattern)),
-      );
-      if (id !== runId) return;
-      results.value = matched;
-      searching.value = false;
-      status.value = matched.length
-        ? t('Found %d items', matched.length)
-        : t('No results');
-      return;
-    }
-
-    status.value = t('Searching…');
     const found: DavResource[] = [];
     const seen = new Set<string>();
-    const queue = [ensureDirSlash(rootPath)];
     const visited = new Set<string>();
+    const queue = [crawlRoot()];
 
     const push = (item: DavResource) => {
       if (seen.has(item.path)) return;
       seen.add(item.path);
-      if (found.length < MAX_RESULTS) found.push(item);
-      else truncated.value = true;
+      found.push(item);
     };
+
+    // Instant hits from the already-loaded listing (same folder as crawl start
+    // for `current`; harmless extra for `all` if path happens to match).
+    if (scope.value === 'current') {
+      for (const item of currentItems) {
+        if (nameMatches(item.name, pattern)) push(item);
+      }
+      results.value = sortResults(found.slice());
+    } else {
+      results.value = [];
+    }
+
+    status.value = found.length
+      ? t('Found %d · scanning %d folders', found.length, 0)
+      : t('Searching…');
 
     const workers = Array.from({ length: CRAWL_CONCURRENCY }, async () => {
       while (queue.length && id === runId && !stopped.value) {
         const folder = queue.shift();
         if (!folder || visited.has(folder)) continue;
         visited.add(folder);
-        if (foldersScanned.value >= MAX_FOLDERS) continue;
         foldersScanned.value += 1;
 
         let listing;
@@ -188,8 +195,6 @@ export function useSearch() {
         ? t('Found %d items (stopped)', found.length)
         : t('Search stopped');
     } else if (!found.length) status.value = t('No results');
-    else if (truncated.value)
-      status.value = t('Found %d items (showing first %d)', seen.size, found.length);
     else status.value = t('Found %d items', found.length);
   }
 
@@ -204,7 +209,6 @@ export function useSearch() {
     foldersScanned,
     results,
     status,
-    truncated,
     displayItems,
     configure,
     enter,

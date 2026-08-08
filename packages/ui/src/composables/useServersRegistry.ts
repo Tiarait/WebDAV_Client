@@ -1,10 +1,17 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { SecureStore } from '@webdav-client/platform-api';
+import { createId } from '../id.js';
 import {
   isServerColor,
   nextFreeServerColor,
   type ServerColor,
 } from './serverColors.js';
+import {
+  isFolderArchiveAdapter,
+  isServerKind,
+  type FolderArchiveAdapter,
+  type ServerKind,
+} from '../dav/folderArchive.js';
 
 const LS_SERVERS = 'wd_servers';
 const LS_ACTIVE = 'wd_active_server_id';
@@ -19,6 +26,16 @@ export interface ServerRecord {
   color: ServerColor;
   /** Host / config server — cannot be removed from the registry. */
   locked?: boolean;
+  /**
+   * Product class preference. `auto` (default) fingerprints on connect.
+   * `generic` disables server-side folder ZIP.
+   */
+  kind?: ServerKind;
+  /**
+   * Last known folder→ZIP adapter (`null` = unsupported / unknown).
+   * Updated after connect probe when `kind` is `auto`.
+   */
+  folderArchive?: FolderArchiveAdapter | null;
 }
 
 function pwKey(id: string): string {
@@ -53,6 +70,8 @@ function assignMissingColors(
       label: s.label,
       color,
       locked: s.locked,
+      kind: s.kind,
+      folderArchive: s.folderArchive,
     };
   });
 }
@@ -67,14 +86,24 @@ function readMeta(): ServerRecord[] {
     if (!Array.isArray(parsed)) return [];
     const rows = parsed
       .filter((s) => s && typeof s.url === 'string')
-      .map((s) => ({
-        id: String(s.id || crypto.randomUUID()),
-        url: String(s.url),
-        user: String(s.user || ''),
-        label: String(s.label || hostLabel(String(s.url))),
-        color: isServerColor(s.color) ? s.color : undefined,
-        locked: !!s.locked,
-      }));
+      .map((s) => {
+        const kind = isServerKind(s.kind) ? s.kind : undefined;
+        let folderArchive: FolderArchiveAdapter | null | undefined;
+        if (s.folderArchive === null) folderArchive = null;
+        else if (isFolderArchiveAdapter(s.folderArchive)) {
+          folderArchive = s.folderArchive;
+        }
+        return {
+          id: String(s.id || createId()),
+          url: String(s.url),
+          user: String(s.user || ''),
+          label: String(s.label || hostLabel(String(s.url))),
+          color: isServerColor(s.color) ? s.color : undefined,
+          locked: !!s.locked,
+          kind,
+          folderArchive,
+        };
+      });
     return assignMissingColors(rows);
   } catch {
     return [];
@@ -88,7 +117,7 @@ function writeMeta(list: ServerRecord[]) {
 export { hostLabel };
 
 function newId(): string {
-  return crypto.randomUUID();
+  return createId();
 }
 
 /**
@@ -134,6 +163,8 @@ export function useServersRegistry(secrets: SecureStore) {
     label?: string;
     color?: ServerColor;
     locked?: boolean;
+    kind?: ServerKind;
+    folderArchive?: FolderArchiveAdapter | null;
   }): Promise<ServerRecord> {
     const url = input.url.trim();
     const list = [...servers.value];
@@ -155,6 +186,9 @@ export function useServersRegistry(secrets: SecureStore) {
         label: input.label?.trim() || hostLabel(url),
         color,
         locked: !!input.locked,
+        kind: input.kind && isServerKind(input.kind) ? input.kind : 'auto',
+        folderArchive:
+          input.folderArchive === undefined ? undefined : input.folderArchive,
       };
       list.push(rec);
     } else {
@@ -169,12 +203,36 @@ export function useServersRegistry(secrets: SecureStore) {
         rec.color = input.color;
       }
       if (input.locked != null) rec.locked = input.locked;
+      if (input.kind != null && isServerKind(input.kind)) rec.kind = input.kind;
+      if (input.folderArchive !== undefined) {
+        rec.folderArchive = input.folderArchive;
+      }
     }
     servers.value = list;
     persist();
     if (input.password) await secrets.set(pwKey(rec.id), input.password);
     setActive(rec.id);
     return rec;
+  }
+
+  /** Patch meta fields without reconnecting (e.g. after folder-ZIP probe). */
+  function patch(
+    id: string,
+    fields: Partial<
+      Pick<ServerRecord, 'kind' | 'folderArchive' | 'label' | 'color'>
+    >,
+  ) {
+    const list = [...servers.value];
+    const rec = list.find((s) => s.id === id);
+    if (!rec) return;
+    if (fields.kind != null && isServerKind(fields.kind)) rec.kind = fields.kind;
+    if (fields.folderArchive !== undefined) {
+      rec.folderArchive = fields.folderArchive;
+    }
+    if (fields.label?.trim()) rec.label = fields.label.trim();
+    if (fields.color && isServerColor(fields.color)) rec.color = fields.color;
+    servers.value = list;
+    persist();
   }
 
   async function remove(id: string) {
@@ -213,6 +271,7 @@ export function useServersRegistry(secrets: SecureStore) {
     getPassword,
     clearPassword,
     upsert,
+    patch,
     remove,
     reorder,
     takenColors,

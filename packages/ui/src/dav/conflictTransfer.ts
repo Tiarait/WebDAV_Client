@@ -99,13 +99,21 @@ export async function transferEntry(
   destFolder: string,
   mode: TransferMode,
   pickAction: AskAction,
+  opts?: {
+    signal?: AbortSignal;
+    onProgress?: (pct: number) => void;
+  },
 ): Promise<TransferOutcome> {
   const folder = destFolder.endsWith('/') ? destFolder : `${destFolder}/`;
   let destPath = ensureDirPath(
     joinPath(folder, pathBasename(entry.path) || entry.name),
     entry.isDir,
   );
+  const signal = opts?.signal;
+  const onProgress = opts?.onProgress;
   try {
+    if (signal?.aborted) return { entry, result: 'skipped' };
+    onProgress?.(10);
     const samePath = pathKey(opPath(entry)) === pathKey(destPath);
 
     // MOVE onto self is a no-op.
@@ -127,7 +135,8 @@ export async function transferEntry(
       });
       if (!resolved) return { entry, result: 'skipped' };
       destPath = resolved.destPath;
-    } else if (await client.exists(destPath)) {
+    } else if (await client.exists(destPath, signal)) {
+      if (signal?.aborted) return { entry, result: 'skipped' };
       const resolved = await resolveConflict(client, entry, destPath, folder, pickAction, {
         allowReplace: true,
       });
@@ -141,10 +150,17 @@ export async function transferEntry(
       return { entry, result: 'skipped' };
     }
 
-    if (mode === 'move') await client.move(opPath(entry), destPath, { overwrite });
-    else await client.copy(opPath(entry), destPath, { overwrite });
+    if (signal?.aborted) return { entry, result: 'skipped' };
+    onProgress?.(35);
+    if (mode === 'move') {
+      await client.move(opPath(entry), destPath, { overwrite, signal });
+    } else {
+      await client.copy(opPath(entry), destPath, { overwrite, signal });
+    }
+    onProgress?.(100);
     return { entry, result: 'done' };
   } catch (e) {
+    if (signal?.aborted) return { entry, result: 'skipped' };
     return { entry, result: 'error', error: e instanceof Error ? e.message : String(e) };
   }
 }

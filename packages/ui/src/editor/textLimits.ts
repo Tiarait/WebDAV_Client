@@ -1,12 +1,13 @@
-/** Soft warn before loading; hard reject above this. */
-export const EDITOR_SOFT_LIMIT = 1.5 * 1024 * 1024;
-export const EDITOR_HARD_LIMIT = 8 * 1024 * 1024;
+/** Soft warn before loading; hard reject above this. Prefer getRuntimeLimits(). */
+export const EDITOR_SOFT_LIMIT = 8 * 1024 * 1024;
+/** Modern browsers handle tens of MB of text; prefer cleanup on close over tiny caps. */
+export const EDITOR_HARD_LIMIT = 32 * 1024 * 1024;
 
 /**
  * Above this (bytes or char length): default to plain text, no wrap,
  * lighter CodeMirror chrome, debounced parent sync / preview.
  */
-export const EDITOR_PERF_LIMIT = 512 * 1024;
+export const EDITOR_PERF_LIMIT = 1.5 * 1024 * 1024;
 
 /** Live markdown preview only uses the first N characters (HTML/SVG use full srcdoc). */
 export const EDITOR_PREVIEW_MAX_CHARS = 120_000;
@@ -24,10 +25,30 @@ export function looksBinary(buf: ArrayBuffer): boolean {
   return false;
 }
 
-export function decodeTextBuffer(buf: ArrayBuffer): string {
+export function decodeTextBuffer(buf: ArrayBuffer): { text: string; hadBom: boolean } {
   let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  return text;
+  let hadBom = false;
+  if (text.charCodeAt(0) === 0xfeff) {
+    hadBom = true;
+    text = text.slice(1);
+  }
+  return { text, hadBom };
+}
+
+/** UTF-8 payload for PUT; restores BOM when the original file had one. */
+export function encodeTextForSave(text: string, hadBom: boolean): Blob {
+  const payload = hadBom ? `\ufeff${text}` : text;
+  return new Blob([payload], { type: 'text/plain; charset=utf-8' });
+}
+
+/** Ensure Content-Type carries charset=utf-8 for editor saves. */
+export function contentTypeWithUtf8(mime?: string | null): string {
+  const base = (mime || 'text/plain').split(';')[0]?.trim() || 'text/plain';
+  if (/charset=/i.test(mime || '')) {
+    // Normalize to utf-8 — editor buffer is always a JS UTF-16 string decoded as UTF-8.
+    return `${base}; charset=utf-8`;
+  }
+  return `${base}; charset=utf-8`;
 }
 
 export function isMarkdownName(name: string, mime?: string | null): boolean {

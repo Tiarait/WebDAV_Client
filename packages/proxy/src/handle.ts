@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { FORWARD_REQUEST_HEADERS, SKIP_RESPONSE_HEADERS } from './headers.js';
-import { buildUpstreamUrl } from './upstream.js';
+import { formatUpstreamFetchError } from './upstreamError.js';
+import { buildUpstreamUrl, resolveProxyTargetBase } from './upstream.js';
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -18,9 +19,12 @@ export async function handleDavProxy(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  const baseHeader = req.headers[TARGET_BASE_HEADER];
-  if (typeof baseHeader !== 'string' || !baseHeader) {
-    res.writeHead(400, { 'Content-Type': 'text/plain' });
+  const baseHeader = resolveProxyTargetBase(
+    req.url || '/',
+    req.headers[TARGET_BASE_HEADER],
+  );
+  if (!baseHeader) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Missing X-WebDAV-Target-Base');
     return;
   }
@@ -29,7 +33,7 @@ export async function handleDavProxy(
   try {
     target = buildUpstreamUrl(req.url || '/', baseHeader);
   } catch (e) {
-    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(e instanceof Error ? e.message : String(e));
     return;
   }
@@ -45,11 +49,18 @@ export async function handleDavProxy(
     headers[key] = Array.isArray(value) ? value.join(', ') : value;
   }
 
-  const upstream = await fetch(target, {
-    method,
-    headers,
-    body: body && body.length > 0 ? new Uint8Array(body) : undefined,
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(target, {
+      method,
+      headers,
+      body: body && body.length > 0 ? new Uint8Array(body) : undefined,
+    });
+  } catch (e) {
+    res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(formatUpstreamFetchError(e));
+    return;
+  }
 
   const outHeaders: Record<string, string> = {};
   upstream.headers.forEach((value, key) => {

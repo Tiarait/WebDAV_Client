@@ -11,10 +11,18 @@ import { t, useI18n } from '../i18n/index.js';
 import { measureMenu, placeAroundAnchor } from './menuPosition.js';
 import { platformKey } from '../composables/platformKey.js';
 import { usePreviewSheetMedia } from '../composables/usePreviewSheetMedia.js';
+import { isBrowsableArchive, isUnsupportedArchive, gzipInnerFileName } from '../archive/formatDetect.js';
 import CodePreview from './CodePreview.vue';
+import ArchivePreviewTree from './ArchivePreviewTree.vue';
+import {
+  bindBackdropDismiss,
+  createBackdropPressGuard,
+} from './dismissOutside.js';
+import { createBodyDialogHold } from '../dialogs/bodyDialogClass.js';
 
 const { locale } = useI18n();
 const platform = inject(platformKey, null);
+const openExternalLabel = computed(() => t('Open in browser'));
 
 const LS_SHEET_HEIGHT = 'wd_preview_sheet_height';
 const LS_PANE_WIDTH = 'wd_preview_pane_width';
@@ -28,7 +36,7 @@ const props = defineProps<{
   busy?: boolean;
   theme?: 'light' | 'dark';
   /** Overrides `client.get` — used for items inside an open archive. */
-  blobLoader?: ((item: DavResource) => Promise<Blob>) | null;
+  blobLoader?: ((item: DavResource, signal?: AbortSignal) => Promise<Blob>) | null;
 }>();
 
 const emit = defineEmits<{
@@ -44,6 +52,7 @@ const emit = defineEmits<{
   properties: [item: DavResource];
   qr: [item: DavResource];
   open: [payload: { item: DavResource; blob: Blob }];
+  browseArchive: [item: DavResource];
 }>();
 
 const dialogRef = ref<HTMLDialogElement | null>(null);
@@ -52,20 +61,26 @@ const sheetVisible = ref(false);
 const sheetClosing = ref(false);
 const fullscreen = ref(false);
 const showMeta = ref(true);
+const bodyDialog = createBodyDialogHold();
 
 const {
   loading,
   error,
+  needsConfirm,
+  confirmKind,
+  confirmSizeLabel,
   objectUrl,
+  coverUrl,
   textContent,
   showRaw,
   mediaRef,
   extraMeta,
   statMeta,
   kind,
-  load,
   clear: clearMedia,
   onMediaLoaded,
+  onMediaError,
+  confirmLoadLarge,
 } = usePreviewSheetMedia({
   open: () => props.open,
   enabled: sheetMounted,
@@ -75,14 +90,42 @@ const {
   platform: () => platform,
 });
 
+const isArchivePreview = computed(
+  () =>
+    !!props.item &&
+    !props.item.isDir &&
+    !props.blobLoader &&
+    isBrowsableArchive(props.item.name),
+);
+
+const isUnsupportedArchivePreview = computed(
+  () =>
+    !!props.item &&
+    !props.item.isDir &&
+    !props.blobLoader &&
+    isUnsupportedArchive(props.item.name),
+);
+
+/** Plain .gz whose inner type we cannot preview (e.g. `.bin.gz`). */
+const isGzipNoPreview = computed(() => {
+  if (!props.item || props.item.isDir || props.blobLoader) return false;
+  if (!gzipInnerFileName(props.item.name)) return false;
+  return !kind.value;
+});
+
+const previewName = computed(() => {
+  if (!props.item) return '';
+  return gzipInnerFileName(props.item.name) || props.item.name;
+});
+
 const isMarkdown = computed(
-  () => kind.value === 'text' && !!props.item && isMarkdownFile(props.item.name, props.item.mime),
+  () => kind.value === 'text' && !!props.item && isMarkdownFile(previewName.value, props.item.mime),
 );
 const isSvg = computed(
-  () => !!props.item && isSvgName(props.item.name, props.item.mime),
+  () => !!props.item && isSvgName(previewName.value, props.item.mime),
 );
 const isHtml = computed(
-  () => kind.value === 'text' && !!props.item && isHtmlFile(props.item.name, props.item.mime),
+  () => kind.value === 'text' && !!props.item && isHtmlFile(previewName.value, props.item.mime),
 );
 /** Types that have a rendered view and a text/source view. */
 const canToggleSource = computed(
@@ -118,6 +161,15 @@ const moreOpen = ref(false);
 const moreBtnRef = ref<HTMLButtonElement | null>(null);
 const moreMenuRef = ref<HTMLElement | null>(null);
 const morePos = ref({ top: 0, left: 0 });
+const archiveMeta = ref<{ key: string; label: string; value: string }[]>([]);
+
+function onArchiveMeta(rows: { key: string; label: string; value: string }[]) {
+  archiveMeta.value = rows;
+}
+
+watch(isArchivePreview, (active) => {
+  if (!active) archiveMeta.value = [];
+});
 
 const metaRows = computed(() => {
   const base = props.item;
@@ -145,10 +197,14 @@ const metaRows = computed(() => {
     });
     rows.push({ key: 'etag', label: 'ETag', value: etag || '—' });
   }
+  for (const row of archiveMeta.value) {
+    rows.push({ key: `archive-${row.key}`, label: row.label, value: row.value });
+  }
   for (const row of extraMeta.value) {
     rows.push({ key: `extra-${row.key}`, label: row.label, value: row.value });
   }
-  if (base.path) rows.push({ key: 'path', label: t('Path'), value: base.path });
+  const pathValue = base.href || base.path;
+  if (pathValue) rows.push({ key: 'path', label: t('Path'), value: pathValue });
   return rows;
 });
 
@@ -187,24 +243,23 @@ watch(
 watch(
   () => props.open,
   async (isOpen) => {
-    document.body.classList.toggle('dialog', isOpen);
-    const bg = document.querySelector('.bg');
     if (isOpen) {
+      bodyDialog.take();
       sheetClosing.value = false;
       fullscreen.value = false;
       sheetMounted.value = true;
       sheetVisible.value = false;
       await nextTick();
       applyLayoutPrefs();
-      void load();
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           sheetVisible.value = true;
         });
       });
-      bg?.addEventListener('click', onBgClose);
+      bgDismiss.bind();
     } else {
-      bg?.removeEventListener('click', onBgClose);
+      bodyDialog.drop();
+      bgDismiss.unbind();
       closeMore();
       sheetVisible.value = false;
       sheetClosing.value = false;
@@ -215,14 +270,19 @@ watch(
   },
 );
 
-function onBgClose() {
-  void onClose();
-}
+const bgDismiss = bindBackdropDismiss(
+  () => document.querySelector('.bg'),
+  () => {
+    void onClose();
+  },
+);
+
+const dialogBackdropGuard = createBackdropPressGuard();
 
 onUnmounted(() => {
   closeMore();
-  document.body.classList.remove('dialog');
-  document.querySelector('.bg')?.removeEventListener('click', onBgClose);
+  bodyDialog.drop();
+  bgDismiss.unbind();
 });
 
 function goPrev() {
@@ -262,22 +322,29 @@ function onEdit() {
 function onDelete() {
   if (props.item) emit('delete', props.item);
 }
-/** Open current preview with the host default handler (tab on web, OS app on desktop). */
+/** Open current preview with the host default handler (direct DAV URL on web). */
 async function onOpenLocal() {
   if (!props.item) return;
   try {
+    const kind = platform?.shell.kind;
+    if (kind === 'web' || kind === 'cli-hosted' || kind === 'desktop') {
+      // Parent opens `resolveDavUrl` / openExternal — avoid re-materializing blobs.
+      emit('open', { item: props.item, blob: new Blob() });
+      return;
+    }
     let blob: Blob | null = null;
-    if (objectUrl.value) {
-      blob = await fetch(objectUrl.value).then((r) => r.blob());
-    } else if (textContent.value != null) {
+    if (textContent.value != null) {
       blob = new Blob([textContent.value], {
         type: props.item.mime || 'text/plain',
       });
     } else if (props.blobLoader) {
       blob = await props.blobLoader(props.item);
+    } else if (objectUrl.value?.startsWith('blob:')) {
+      blob = await fetch(objectUrl.value).then((r) => r.blob());
     } else if (props.client) {
-      const res = await props.client.get(props.item.path);
-      blob = await res.blob();
+      // Prefer parent URL open — avoid re-buffering a streamed preview.
+      emit('open', { item: props.item, blob: new Blob() });
+      return;
     }
     if (!blob) return;
     emit('open', { item: props.item, blob });
@@ -316,8 +383,12 @@ function moreAct(fn: () => void) {
   fn();
 }
 
+function onBackdropPointerDown(e: PointerEvent) {
+  dialogBackdropGuard.onPointerDown(e);
+}
+
 function onBackdrop(e: MouseEvent) {
-  if (e.target === dialogRef.value) void onClose();
+  if (dialogBackdropGuard.shouldDismiss(e)) void onClose();
 }
 
 function onKey(e: KeyboardEvent) {
@@ -399,6 +470,7 @@ function wireColResize(e: PointerEvent) {
     }"
     :data-i18n="locale"
     open
+    @pointerdown="onBackdropPointerDown"
     @click="onBackdrop"
   >
     <div class="preview-shell" :class="{ 'preview-sidebar-hidden': !showMeta }" @click.stop>
@@ -495,46 +567,180 @@ function wireColResize(e: PointerEvent) {
                 kind === 'video' ||
                 (isHtml && !showRaw),
               'preview-pane-code': kind === 'text' || showingSource,
-              'preview-pane-loading': loading,
+              'preview-pane-loading': loading && !isArchivePreview,
+              'preview-pane-archive': isArchivePreview,
             }"
             :aria-label="t('Preview')"
           >
-            <div v-if="loading" class="preview-loading-skeleton" role="status" aria-live="polite">
+            <ArchivePreviewTree
+              v-if="isArchivePreview"
+              :open="open && sheetMounted"
+              :item="item"
+              :client="client"
+              :platform="platform"
+              :blob-loader="blobLoader"
+              @meta="onArchiveMeta"
+            />
+            <div
+              v-else-if="isUnsupportedArchivePreview || isGzipNoPreview"
+              class="preview-file-placeholder preview-archive-unsupported"
+            >
+              <span
+                class="icon xl preview-file-icon"
+                data-icon="file-archive"
+                aria-hidden="true"
+              />
+              <p class="preview-file-name">{{ item?.name }}</p>
+              <p class="preview-archive-entry-note">
+                {{
+                  isGzipNoPreview
+                    ? t(
+                        'Contents of this GZIP file cannot be previewed in the app. Download the file to open it.',
+                      )
+                    : t(
+                        'This archive format cannot be browsed in the app. Download the file to open it.',
+                      )
+                }}
+              </p>
+              <button
+                v-if="item"
+                type="button"
+                class="archive-password-btn"
+                @click="onDownload"
+              >
+                {{ t('Download') }}
+              </button>
+            </div>
+            <div
+              v-else-if="kind === 'video' && objectUrl"
+              class="media_preview media_preview-video"
+            >
+              <div class="media_preview-stage">
+                <video
+                  ref="mediaRef"
+                  :src="objectUrl"
+                  controls
+                  autoplay
+                  playsinline
+                  preload="auto"
+                  @loadedmetadata="onMediaLoaded"
+                  @error="onMediaError"
+                />
+              </div>
+            </div>
+            <div
+              v-else-if="kind === 'audio' && objectUrl"
+              class="media_preview media_preview-audio"
+              :class="{ 'has-art': !!coverUrl }"
+            >
+              <div
+                v-if="coverUrl"
+                class="media_preview-art"
+                aria-hidden="true"
+                :style="{ backgroundImage: `url(${coverUrl})` }"
+              />
+              <div class="media_preview-stage">
+                <img
+                  v-if="coverUrl"
+                  class="media_preview-cover"
+                  :src="coverUrl"
+                  alt=""
+                  draggable="false"
+                />
+                <audio
+                  ref="mediaRef"
+                  :src="objectUrl"
+                  controls
+                  autoplay
+                  preload="auto"
+                  @loadedmetadata="onMediaLoaded"
+                  @error="onMediaError"
+                />
+              </div>
+            </div>
+            <div v-else-if="loading" class="preview-loading-skeleton" role="status" aria-live="polite">
               <span class="preview-loading-label">{{ t('Loading…') }}</span>
             </div>
             <p v-else-if="error" class="preview-error">{{ error }}</p>
+            <div v-else-if="needsConfirm" class="preview-file-placeholder">
+              <span class="icon xl preview-file-icon" data-icon="open-file" aria-hidden="true" />
+              <p class="preview-file-name">{{ item?.name }}</p>
+              <p class="preview-archive-entry-note">
+                <template v-if="confirmKind === 'open-external'">
+                  <template v-if="confirmSizeLabel">
+                    {{
+                      t(
+                        'In-app playback failed. Open in browser (%s)?',
+                        confirmSizeLabel,
+                      )
+                    }}
+                  </template>
+                  <template v-else>
+                    {{ t('In-app playback failed. Open in browser?') }}
+                  </template>
+                </template>
+                <template v-else-if="confirmKind === 'stream-failed'">
+                  <template v-if="kind === 'video' || kind === 'audio'">
+                    <template v-if="confirmSizeLabel">
+                      {{
+                        t(
+                          'Streaming failed. Download into memory to play (%s)?',
+                          confirmSizeLabel,
+                        )
+                      }}
+                    </template>
+                    <template v-else>
+                      {{ t('Streaming failed. Download into memory to play?') }}
+                    </template>
+                  </template>
+                  <template v-else-if="confirmSizeLabel">
+                    {{
+                      t(
+                        'Streaming failed. Download into memory to preview (%s)?',
+                        confirmSizeLabel,
+                      )
+                    }}
+                  </template>
+                  <template v-else>
+                    {{ t('Streaming failed. Download into memory to preview?') }}
+                  </template>
+                </template>
+                <template v-else>
+                  {{ t('File is too large to preview in the browser (%s).', confirmSizeLabel) }}
+                </template>
+              </p>
+              <button
+                type="button"
+                class="archive-password-btn"
+                @click="confirmKind === 'open-external' ? onOpenLocal() : confirmLoadLarge()"
+              >
+                {{
+                  confirmKind === 'open-external'
+                    ? t('Open in browser')
+                    : confirmKind === 'stream-failed' &&
+                        (kind === 'video' || kind === 'audio')
+                      ? t('Download to play')
+                      : t('Load preview')
+                }}
+              </button>
+            </div>
             <div v-else-if="kind === 'image' && !(isSvg && showRaw)" class="img_preview">
               <img
                 ref="mediaRef"
                 :src="objectUrl || ''"
                 :alt="item?.name"
                 @load="onMediaLoaded"
+                @error="onMediaError"
               />
             </div>
             <iframe
               v-else-if="kind === 'pdf' && objectUrl"
+              ref="mediaRef"
               class="preview-iframe"
               :src="objectUrl"
               :title="item?.name"
+              @error="onMediaError"
             />
-            <div v-else-if="kind === 'audio' && objectUrl" class="media_preview">
-              <audio
-                ref="mediaRef"
-                :src="objectUrl"
-                controls
-                autoplay
-                @loadedmetadata="onMediaLoaded"
-              />
-            </div>
-            <div v-else-if="kind === 'video' && objectUrl" class="media_preview">
-              <video
-                ref="mediaRef"
-                :src="objectUrl"
-                controls
-                autoplay
-                @loadedmetadata="onMediaLoaded"
-              />
-            </div>
             <div
               v-else-if="kind === 'text' && isMarkdown && !showRaw"
               class="markdown-body"
@@ -554,7 +760,7 @@ function wireColResize(e: PointerEvent) {
               <CodePreview
                 v-if="textContent != null"
                 :text="textContent"
-                :name="item?.name"
+                :name="previewName"
                 :mime="item?.mime"
                 :theme="theme === 'light' ? 'light' : 'dark'"
               />
@@ -583,8 +789,8 @@ function wireColResize(e: PointerEvent) {
               type="button"
               class="preview-toolbar-btn"
               data-action="open"
-              :aria-label="t('Open')"
-              :title="t('Open')"
+              :aria-label="openExternalLabel"
+              :title="openExternalLabel"
               @click="onOpenLocal"
             >
               <span class="icon md" data-icon="open-file" aria-hidden="true" />
@@ -599,6 +805,17 @@ function wireColResize(e: PointerEvent) {
               @click="onEdit"
             >
               <span class="icon md" data-icon="edit" aria-hidden="true" />
+            </button>
+            <button
+              v-if="isArchivePreview && item"
+              type="button"
+              class="preview-toolbar-btn"
+              data-action="browse-archive"
+              :aria-label="t('Browse archive')"
+              :title="t('Browse archive')"
+              @click="emit('browseArchive', item)"
+            >
+              <span class="icon md" data-icon="folder" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -620,6 +837,17 @@ function wireColResize(e: PointerEvent) {
               @click="onDelete"
             >
               <span class="icon md" data-icon="delete" aria-hidden="true" />
+            </button>
+            <button
+              v-if="item"
+              type="button"
+              class="preview-toolbar-btn"
+              data-action="qr"
+              :aria-label="t('QR Code')"
+              :title="t('QR Code')"
+              @click="emit('qr', item)"
+            >
+              <span class="icon md" data-icon="qr-code" aria-hidden="true" />
             </button>
             <button
               v-if="canMutate"
@@ -682,11 +910,12 @@ function wireColResize(e: PointerEvent) {
           {{ t('Move to…') }}
         </li>
         <li
-          data-icon="qr-code"
+          v-if="item && !item.isDir && !blobLoader && isBrowsableArchive(item.name)"
+          data-icon="open-file"
           tabindex="0"
-          @click="moreAct(() => emit('qr', item!))"
+          @click="moreAct(() => emit('browseArchive', item!))"
         >
-          {{ t('QR Code') }}
+          {{ t('Browse archive') }}
         </li>
         <li
           data-icon="info"

@@ -1,5 +1,6 @@
 export const FORWARD_REQUEST_HEADERS = new Set([
   'authorization',
+  'accept',
   'depth',
   'content-type',
   'range',

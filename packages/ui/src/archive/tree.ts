@@ -1,5 +1,8 @@
 import type { ZipEntry } from './zipList.js';
 
+/** Minimal fields needed to build a browse tree. */
+export type ArchiveListEntry = Pick<ZipEntry, 'path' | 'name' | 'isDir' | 'size'>;
+
 export interface ArchiveTreeFile {
   name: string;
   /** Full inner path, no leading slash. */
@@ -19,8 +22,8 @@ function sortByName<T extends { name: string }>(list: T[]): T[] {
   return [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
 
-/** Build a directory tree from a flat list of zip entries. */
-export function buildArchiveTree(entries: ZipEntry[]): ArchiveTreeDir {
+/** Build a directory tree from a flat list of zip/tar entries. */
+export function buildArchiveTree(entries: ArchiveListEntry[]): ArchiveTreeDir {
   const root: ArchiveTreeDir = { name: '', path: '', children: new Map(), files: [] };
   for (const entry of entries) {
     const raw = entry.path.replace(/\\/g, '/');

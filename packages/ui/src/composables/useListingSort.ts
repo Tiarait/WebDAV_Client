@@ -14,7 +14,7 @@ function readOrder(): SortOrder {
   } catch {
     /* ignore */
   }
-  return 'name';
+  return 'date';
 }
 
 function readDir(): SortDir {
@@ -24,7 +24,7 @@ function readDir(): SortDir {
   } catch {
     /* ignore */
   }
-  return 'asc';
+  return 'desc';
 }
 
 function cmpName(a: DavResource, b: DavResource): number {
@@ -53,7 +53,8 @@ export function useListingSort() {
       dir.value = dir.value === 'asc' ? 'desc' : 'asc';
     } else {
       order.value = next;
-      dir.value = 'asc';
+      // Newest first when switching to date; A→Z / small→large otherwise.
+      dir.value = next === 'date' ? 'desc' : 'asc';
     }
     persist();
   }
@@ -68,8 +69,8 @@ export function useListingSort() {
   }
 
   function reset() {
-    order.value = 'name';
-    dir.value = 'asc';
+    order.value = 'date';
+    dir.value = 'desc';
     persist();
   }
 

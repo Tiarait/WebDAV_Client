@@ -85,29 +85,66 @@
 
 .archive-tree-row {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
+  align-items: stretch;
+  gap: 4px;
+  padding: 2px 6px;
   border-radius: 6px;
   min-height: 30px;
   width: -webkit-fill-available;
 }
 
-.archive-tree-row[data-depth="1"] { padding-left: 18px; }
-.archive-tree-row[data-depth="2"] { padding-left: 34px; }
-.archive-tree-row[data-depth="3"] { padding-left: 50px; }
-.archive-tree-row[data-depth="4"] { padding-left: 66px; }
-.archive-tree-row[data-depth="5"] { padding-left: 82px; }
-.archive-tree-row[data-depth="6"] { padding-left: 98px; }
-.archive-tree-row[data-depth="7"] { padding-left: 114px; }
-.archive-tree-row[data-depth="8"] { padding-left: 130px; }
-.archive-tree-row[data-depth="9"] { padding-left: 146px; }
-.archive-tree-row[data-depth="10"] { padding-left: 162px; }
-.archive-tree-row[data-depth="11"] { padding-left: 178px; }
-.archive-tree-row[data-depth="12"] { padding-left: 194px; }
-.archive-tree-row[data-depth="13"] { padding-left: 210px; }
-.archive-tree-row[data-depth="14"] { padding-left: 226px; }
-.archive-tree-row[data-depth="15"] { padding-left: 242px; }
+.archive-tree-rails {
+  display: flex;
+  align-self: stretch;
+  flex-shrink: 0;
+}
+
+.archive-tree-rail {
+  position: relative;
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.archive-tree-rail.cont::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--fg-color) 18%, transparent);
+}
+
+.archive-tree-rail.elbow::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--fg-color) 22%, transparent);
+}
+
+.archive-tree-rail.elbow::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50%;
+  height: 1px;
+  transform: translateY(-50%);
+  background: color-mix(in srgb, var(--fg-color) 22%, transparent);
+}
+
+.archive-tree-rail.elbow.last::before {
+  height: 50%;
+}
+
+.archive-tree-rail.elbow:not(.last)::before {
+  height: 100%;
+}
 
 .archive-tree-row:hover {
   background: color-mix(in srgb, var(--accent2, #4af) 8%, transparent);
@@ -125,6 +162,7 @@
   width: 22px;
   height: 22px;
   flex-shrink: 0;
+  align-self: center;
 }
 
 .preview-archive-entry-note {
@@ -149,6 +187,15 @@
 .archive-tree-spacer {
   width: 22px;
   flex-shrink: 0;
+  align-self: center;
+}
+
+.archive-tree-file-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-self: center;
+  opacity: 0.55;
 }
 
 .archive-tree-name {
@@ -157,6 +204,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  align-self: center;
 }
 
 .archive-tree-size {
@@ -164,6 +212,7 @@
   font-size: 0.8rem;
   color: var(--g3-color, #888);
   margin-left: 8px;
+  align-self: center;
 }
 
 .archive-tree-chevron {

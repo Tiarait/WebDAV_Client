@@ -43,6 +43,8 @@ const props = defineProps<{
   tagBrowseColor?: string | null;
   /** Search mode — location is Search, not a server. */
   searchActive?: boolean;
+  /** False on locked embeds without a DAV reverse proxy. */
+  canAddServer?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -303,6 +305,7 @@ function pinAsResource(pin: PinEntry): DavResource {
     created: null,
     permissions: null,
     childCount: null,
+    hasPreview: null,
     quotaAvailable: null,
     quotaUsed: null,
   };
@@ -518,6 +521,7 @@ function setPinTag(color: TagColor | null) {
           </li>
         </ul>
         <button
+          v-if="canAddServer !== false"
           type="button"
           class="sd-servers-add sd-nav-add-btn"
           data-icon="server-add"

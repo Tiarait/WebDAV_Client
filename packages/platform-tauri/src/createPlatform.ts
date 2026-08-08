@@ -5,6 +5,7 @@ import {
   DEFAULT_AUTHOR_LABEL,
   DEFAULT_AUTHOR_URL,
   DEFAULT_FEEDBACK_EMAIL,
+  DEFAULT_REPO_URL,
   type AppConfig,
   type Platform,
 } from '@webdav-client/platform-api';
@@ -14,6 +15,7 @@ import {
   uploadFile,
   uploadFromPath,
   expandUploadPaths,
+  pickUploadPaths,
   listenOsFileDrop,
 } from './uploadFile.js';
 import { createKeyringSecrets } from './secrets.js';
@@ -41,6 +43,7 @@ export async function createTauriPlatform(
     authorLabel: DEFAULT_AUTHOR_LABEL,
     authorUrl: DEFAULT_AUTHOR_URL,
     feedbackEmail: DEFAULT_FEEDBACK_EMAIL,
+    repoUrl: DEFAULT_REPO_URL,
     ...options.config,
   };
 
@@ -65,6 +68,7 @@ export async function createTauriPlatform(
       uploadFile,
       uploadFromPath,
       expandUploadPaths,
+      pickUploadPaths,
       listenOsFileDrop,
     },
     // LocalFs wired when sync lands (@tauri-apps/plugin-dialog + fs).

@@ -10,10 +10,12 @@ import {
   type NativePathUploadFn,
   type NativeUploadFn,
   type UploadEntry,
+  type UploadPoolCtx,
   type UploadRow,
 } from '../dav/uploadQueue.js';
 import type { AskAction } from './useDialogs.js';
 import { ensureDirSlash } from '../tree/types.js';
+import { parentDirPath } from '../dav/paths.js';
 
 export type { UploadRow } from '../dav/uploadQueue.js';
 
@@ -21,6 +23,8 @@ export interface UploadQueueCtx {
   client: DavClient;
   /** DAV-relative folder uploads should land under, e.g. current listing path. */
   destFolder: string;
+  /** Owning server id for dock “open destination”. */
+  destServerId?: string | null;
   dialogs: { pickAction: AskAction };
   /** Called once after the queue settles, if at least one file uploaded. */
   onSuccess?: () => void;
@@ -28,6 +32,16 @@ export interface UploadQueueCtx {
   nativeUpload?: NativeUploadFn;
   /** Desktop: PUT from filesystem path (OS drag-drop). */
   nativePathUpload?: NativePathUploadFn;
+  /** Prefer native when `file.size >=` this (default 8 MiB; desktop often 0). */
+  nativeThreshold?: number;
+  /** Browser: rewrite PUT through same-origin proxy when needed. */
+  adaptBrowserPut?: UploadPoolCtx['adaptBrowserPut'];
+  /** Desktop: rfd open dialog instead of HTML file input. */
+  pickLocalPaths?: (opts: { directory: boolean }) => Promise<string[]>;
+  /** Desktop: expand picked/dropped paths into upload entries. */
+  expandUploadPaths?: (
+    paths: string[],
+  ) => Promise<{ path: string; name: string; relativePath: string; size: number }[]>;
 }
 
 /**
@@ -141,6 +155,8 @@ export function useUploadQueue() {
       isCanceled: () => canceled,
       nativeUpload: ctx.nativeUpload,
       nativePathUpload: ctx.nativePathUpload,
+      nativeThreshold: ctx.nativeThreshold,
+      adaptBrowserPut: ctx.adaptBrowserPut,
     };
   }
 
@@ -169,6 +185,8 @@ export function useUploadQueue() {
       status: skip.has(entry.id) ? 'canceled' : 'wait',
       progress: 0,
       size: entry.size > 0 ? entry.size : undefined,
+      destFolder: parentDirPath(entry.destPath) || ensureDirSlash(ctx.destFolder),
+      destServerId: ctx.destServerId ?? null,
     }));
     rows.value.push(...newRows);
 
@@ -300,7 +318,14 @@ export function useUploadQueue() {
     collapsed.value = !collapsed.value;
   }
 
-  function pickWith(ctx: UploadQueueCtx, directory: boolean) {
+  async function pickWith(ctx: UploadQueueCtx, directory: boolean) {
+    if (ctx.pickLocalPaths && ctx.expandUploadPaths) {
+      const paths = await ctx.pickLocalPaths({ directory });
+      if (!paths.length) return;
+      const items = await ctx.expandUploadPaths(paths);
+      if (items.length) await enqueuePaths(items, ctx);
+      return;
+    }
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
@@ -315,11 +340,11 @@ export function useUploadQueue() {
   }
 
   function pickFiles(ctx: UploadQueueCtx) {
-    pickWith(ctx, false);
+    void pickWith(ctx, false);
   }
 
   function pickFolder(ctx: UploadQueueCtx) {
-    pickWith(ctx, true);
+    void pickWith(ctx, true);
   }
 
   return {

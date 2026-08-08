@@ -7,8 +7,8 @@
  *
  * Resume later:
  *   npm install
- *   npm run build:desktop-deps   # required: packages point at ./dist (not in git)
- *   npm run build:desktop        # or: npm run tauri:dev -w @webdav-client/desktop
+ *   npm run build            # web/cli packages
+ *   npm run build:desktop    # or: npm run tauri:dev -w @webdav-client/desktop
  */
 import fs from 'node:fs';
 import path from 'node:path';

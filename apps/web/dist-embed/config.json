@@ -1,0 +1,11 @@
+{
+  "uiBase": "/~assets~/",
+  "davBaseUrl": "/",
+  "autoConnect": true,
+  "builtinLocked": true,
+  "canLogout": false,
+  "davUser": "",
+  "davPassword": "",
+  "useDavProxy": false,
+  "davProxyKind": "webdav-fs"
+}

@@ -1,6 +1,6 @@
 /** Shared Settings category ids + nav metadata (Sidebar tabs + SettingsPanel). */
 
-export type SettingsCategory = 'appearance' | 'behavior' | 'system';
+export type SettingsCategory = 'appearance' | 'behavior' | 'limits' | 'system';
 
 export const SETTINGS_CATEGORIES: {
   id: SettingsCategory;
@@ -17,8 +17,14 @@ export const SETTINGS_CATEGORIES: {
   {
     id: 'behavior',
     labelKey: 'Behavior',
-    descKey: 'Action on click',
+    descKey: 'Clicks, dates, dual pane',
     icon: 'open-file',
+  },
+  {
+    id: 'limits',
+    labelKey: 'Limits',
+    descKey: 'Size caps for preview, editor, transfers',
+    icon: 'warning',
   },
   {
     id: 'system',

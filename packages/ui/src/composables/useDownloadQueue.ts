@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue';
-import type { Platform } from '@webdav-client/platform-api';
+import type { DownloadToFileResult, Platform } from '@webdav-client/platform-api';
 import { isTransferActiveStatus, isTransferFinishedStatus } from '../dav/transferUi.js';
 import {
   downloadErrorMessage,
@@ -11,10 +11,20 @@ import {
 
 export type { DownloadRow, DownloadSource };
 
+interface ResumeState {
+  bytesWritten: number;
+  totalBytes: number | null;
+  path?: string;
+  fileHandle?: FileSystemFileHandle;
+}
+
 /**
  * Download queue for the transfer dock.
- * Desktop DAV files use `shell.downloadUrlToFile` (Rust streams to disk).
- * Web / archives fall back to Blob + `saveLocalFile`.
+ * Desktop: `shell.downloadUrlToFile` (Rust streams to disk).
+ * Web: `shell.streamDownloadToFile` (FS Access stream or browser manager).
+ * Archives: capped Blob + `saveLocalFile`.
+ * Failed remote downloads keep partial bytes and Retry uses HTTP Range.
+ * Cancel discards the partial file (no leftover incomplete downloads).
  */
 export function useDownloadQueue(platform: Platform) {
   const visible = ref(false);
@@ -25,6 +35,7 @@ export function useDownloadQueue(platform: Platform) {
 
   const controllers = new Map<string, AbortController>();
   const sourcesById = new Map<string, DownloadSource>();
+  const resumeById = new Map<string, ResumeState>();
   let canceled = false;
   let chain: Promise<void> = Promise.resolve();
 
@@ -47,30 +58,82 @@ export function useDownloadQueue(platform: Platform) {
     rows.value[i] = { ...rows.value[i]!, ...patch };
   }
 
+  function rememberResume(id: string, result: DownloadToFileResult, resumable: boolean) {
+    // Cancel always drops resume — partial file is deleted on cancel.
+    if (result.canceled || !resumable || result.ok || result.bytesWritten <= 0) {
+      resumeById.delete(id);
+      return;
+    }
+    resumeById.set(id, {
+      bytesWritten: result.bytesWritten,
+      totalBytes: result.totalBytes ?? null,
+      path: result.path,
+      fileHandle: result.fileHandle,
+    });
+  }
+
+  function applyRemoteResult(
+    id: string,
+    result: DownloadToFileResult,
+    resumable: boolean,
+  ): void {
+    rememberResume(id, result, resumable);
+    if (result.ok) {
+      patchRow(id, { status: 'done', progress: 100 });
+      return;
+    }
+    if (result.canceled) {
+      patchRow(id, { status: 'canceled', progress: 0 });
+      resumeById.delete(id);
+      return;
+    }
+    patchRow(id, {
+      status: 'failed',
+      progress: progressFromResume(result),
+      error: result.error || 'Download failed',
+    });
+  }
+
+  function progressFromResume(result: {
+    bytesWritten: number;
+    totalBytes?: number | null;
+  }): number {
+    const total = result.totalBytes;
+    if (total && total > 0 && result.bytesWritten > 0) {
+      return Math.min(99, Math.round((result.bytesWritten / total) * 99));
+    }
+    return result.bytesWritten > 0 ? 1 : 0;
+  }
+
   async function runOne(source: DownloadSource, id: string): Promise<void> {
     if (canceled) {
       patchRow(id, { status: 'canceled', progress: 0 });
       return;
     }
-    const row = rows.value.find((r) => r.id === id);
-    if (!row || row.status === 'canceled') return;
+    const current = rows.value.find((r) => r.id === id);
+    if (!current || current.status === 'canceled') return;
 
     const ac = new AbortController();
     controllers.set(id, ac);
+    const resume = resumeById.get(id);
+    const resumable = source.resumable !== false && !!source.remote;
     patchRow(id, {
       status: 'downloading',
-      progress: 0,
+      progress: resume ? progressFromResume(resume) : 0,
       error: undefined,
       startedAt: Date.now(),
     });
     try {
       const native = platform.shell.downloadUrlToFile;
       if (native && source.remote) {
-        patchRow(id, { status: 'saving', progress: 1 });
-        const saved = await native({
+        patchRow(id, { status: 'saving', progress: Math.max(1, current.progress || 1) });
+        const result = await native({
           url: source.remote.url,
           headers: source.remote.headers,
           fileName: source.name,
+          signal: ac.signal,
+          resumePath: resumable ? resume?.path : undefined,
+          resumeFrom: resumable && resume && resume.bytesWritten > 0 ? resume.bytesWritten : 0,
           onProgress(pct: number) {
             if (ac.signal.aborted) return;
             patchRow(id, {
@@ -79,15 +142,45 @@ export function useDownloadQueue(platform: Platform) {
             });
           },
         });
-        if (canceled || ac.signal.aborted) {
-          patchRow(id, { status: 'canceled', progress: 0 });
+        if (ac.signal.aborted || canceled || result.canceled) {
+          applyRemoteResult(
+            id,
+            {
+              ...result,
+              ok: false,
+              canceled: true,
+              bytesWritten: result.bytesWritten || resume?.bytesWritten || 0,
+            },
+            resumable,
+          );
           return;
         }
-        if (!saved) {
-          patchRow(id, { status: 'canceled', progress: 0 });
-          return;
-        }
-        patchRow(id, { status: 'done', progress: 100 });
+        applyRemoteResult(id, result, resumable);
+        return;
+      }
+
+      const streamWeb = platform.shell.streamDownloadToFile;
+      if (streamWeb && source.remote) {
+        patchRow(id, {
+          status: 'downloading',
+          progress: Math.max(1, resume ? progressFromResume(resume) : 1),
+        });
+        const result = await streamWeb({
+          url: source.remote.url,
+          headers: source.remote.headers,
+          fileName: source.name,
+          signal: ac.signal,
+          fileHandle: resumable ? resume?.fileHandle : undefined,
+          resumeFrom: resumable && resume && resume.bytesWritten > 0 ? resume.bytesWritten : 0,
+          onProgress(pct: number) {
+            if (ac.signal.aborted) return;
+            patchRow(id, {
+              status: pct >= 100 ? 'saving' : 'downloading',
+              progress: Math.max(1, Math.min(99, pct)),
+            });
+          },
+        });
+        applyRemoteResult(id, result, resumable);
         return;
       }
 
@@ -110,11 +203,18 @@ export function useDownloadQueue(platform: Platform) {
       patchRow(id, { status: 'done', progress: 100 });
     } catch (e) {
       if (isAbortError(e) || canceled || ac.signal.aborted) {
-        patchRow(id, { status: 'canceled', progress: 0 });
+        patchRow(id, {
+          status: 'canceled',
+          progress: resumeById.get(id)
+            ? progressFromResume(resumeById.get(id)!)
+            : 0,
+        });
       } else {
         patchRow(id, {
           status: 'failed',
-          progress: 0,
+          progress: resumeById.get(id)
+            ? progressFromResume(resumeById.get(id)!)
+            : 0,
           error: downloadErrorMessage(e) || String(e),
         });
       }
@@ -190,7 +290,9 @@ export function useDownloadQueue(platform: Platform) {
     if (row.status !== 'failed' && row.status !== 'canceled') return;
     patchRow(id, {
       status: 'wait',
-      progress: 0,
+      progress: resumeById.get(id)
+        ? progressFromResume(resumeById.get(id)!)
+        : 0,
       error: undefined,
       startedAt: undefined,
     });
@@ -218,12 +320,19 @@ export function useDownloadQueue(platform: Platform) {
     }
     rows.value = rows.value.filter((r) => r.id !== id);
     sourcesById.delete(id);
+    resumeById.delete(id);
   }
 
   function clearFinished() {
-    rows.value = rows.value.filter((r) => isTransferActiveStatus(r.status));
+    const keep = new Set(
+      rows.value.filter((r) => isTransferActiveStatus(r.status)).map((r) => r.id),
+    );
+    rows.value = rows.value.filter((r) => keep.has(r.id));
     for (const id of [...sourcesById.keys()]) {
-      if (!rows.value.some((r) => r.id === id)) sourcesById.delete(id);
+      if (!keep.has(id)) {
+        sourcesById.delete(id);
+        resumeById.delete(id);
+      }
     }
   }
 
@@ -242,6 +351,7 @@ export function useDownloadQueue(platform: Platform) {
     collapsed.value = false;
     rows.value = [];
     sourcesById.clear();
+    resumeById.clear();
     controllers.clear();
     busy.value = false;
     canceling.value = false;

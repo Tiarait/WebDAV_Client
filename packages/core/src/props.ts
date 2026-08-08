@@ -7,16 +7,43 @@ export const PROPFIND_LISTING_XML =
   '<D:propfind xmlns:D="DAV:" xmlns:Z="urn:schemas-microsoft-com:" xmlns:oc="http://owncloud.org/ns">' +
   '<D:prop>' +
   '<D:getlastmodified/><D:creationdate/><D:getcontenttype/><D:getcontentlength/><D:getetag/>' +
-  '<D:resourcetype/><D:displayname/><D:childcount/><oc:permissions/>' +
+  '<D:resourcetype/><D:displayname/><D:childcount/><D:sync-token/><oc:permissions/><oc:has-preview/>' +
   '<D:quota-available-bytes/><D:quota-used-bytes/>' +
   '<Z:Win32LastModifiedTime/><Z:Win32CreationTime/>' +
   '</D:prop></D:propfind>';
+
+/** RFC 6578 sync-collection REPORT body (sync-level 1, direct children). */
+export function syncCollectionXml(syncToken?: string | null): string {
+  let body =
+    '<?xml version="1.0"?>' +
+    '<D:sync-collection xmlns:D="DAV:" xmlns:Z="urn:schemas-microsoft-com:" xmlns:oc="http://owncloud.org/ns">' +
+    '<D:sync-level>1</D:sync-level>' +
+    '<D:prop>' +
+    '<D:getlastmodified/><D:creationdate/><D:getcontenttype/><D:getcontentlength/><D:getetag/>' +
+    '<D:resourcetype/><D:displayname/><D:childcount/><oc:permissions/><oc:has-preview/>' +
+    '<D:quota-available-bytes/><D:quota-used-bytes/>' +
+    '<Z:Win32LastModifiedTime/><Z:Win32CreationTime/>' +
+    '</D:prop>';
+  if (syncToken) {
+    body += `<D:sync-token>${escapeXml(syncToken)}</D:sync-token>`;
+  }
+  body += '</D:sync-collection>';
+  return body;
+}
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export const PROPFIND_META_XML =
   '<?xml version="1.0"?>' +
   '<D:propfind xmlns:D="DAV:" xmlns:Z="urn:schemas-microsoft-com:" xmlns:oc="http://owncloud.org/ns">' +
   '<D:prop>' +
-  '<D:getcontentlength/><D:getlastmodified/><D:creationdate/><D:getcontenttype/><D:getetag/><oc:permissions/>' +
+  '<D:getcontentlength/><D:getlastmodified/><D:creationdate/><D:getcontenttype/><D:getetag/><oc:permissions/><oc:has-preview/>' +
   '<D:quota-available-bytes/><D:quota-used-bytes/>' +
   '<Z:Win32LastModifiedTime/><Z:Win32CreationTime/>' +
   '</D:prop></D:propfind>';

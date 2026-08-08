@@ -35,6 +35,8 @@ defineProps<{
   renameOnNameClick: boolean;
   fileOpenAction: FileOpenAction;
   mediumSizePreviews: boolean;
+  /** Show parent-folder “Back” row in the listing. */
+  showListingBack?: boolean;
   tagBrowseActive?: boolean;
   tagBrowseColor?: string | null;
   serverColorFor?: ((item: DavResource) => string | null) | null;
@@ -44,11 +46,17 @@ defineProps<{
   servers?: { id: string; label: string; color?: string | null }[];
   /** Dual-pane footer strip (files / folders / size). */
   statusText?: string | null;
+  /** Server can stream folders as ZIP. */
+  canFolderZip?: boolean;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
 }>();
 
 const emit = defineEmits<{
   focus: [];
   home: [];
+  back: [];
+  forward: [];
   refresh: [];
   setView: [mode: ViewMode];
   setViewSize: [size: ViewSize];
@@ -67,6 +75,7 @@ const emit = defineEmits<{
   selDelete: [];
   selSelectAll: [];
   selClear: [];
+  selProperties: [];
   folderProperties: [];
   folderQr: [];
   downloadAll: [];
@@ -87,6 +96,7 @@ const emit = defineEmits<{
   itemClick: [e: MouseEvent, item: DavResource];
   itemActivate: [item: DavResource];
   previewOpen: [item: DavResource];
+  openExternal: [item: DavResource];
   dragStart: [e: PointerEvent, item: DavResource];
   selectionContextMenu: [x: number, y: number];
   selectionEnsure: [item: DavResource];
@@ -147,7 +157,11 @@ function onSurfaceContextMenu(e: MouseEvent) {
       :show-server-picker="!!showServerPicker"
       :servers="servers"
       :server-id="serverId"
+      :can-go-back="!!canGoBack"
+      :can-go-forward="!!canGoForward"
       @home="emit('home')"
+      @back="emit('back')"
+      @forward="emit('forward')"
       @refresh="emit('refresh')"
       @set-view="emit('setView', $event)"
       @set-view-size="emit('setViewSize', $event)"
@@ -166,6 +180,7 @@ function onSurfaceContextMenu(e: MouseEvent) {
       @sel-delete="emit('selDelete')"
       @sel-select-all="emit('selSelectAll')"
       @sel-clear="emit('selClear')"
+      @sel-properties="emit('selProperties')"
       @folder-properties="emit('folderProperties')"
       @folder-qr="emit('folderQr')"
       @download-all="emit('downloadAll')"
@@ -211,8 +226,10 @@ function onSurfaceContextMenu(e: MouseEvent) {
         :rename-on-name-click="renameOnNameClick"
         :file-open-action="fileOpenAction"
         :medium-size-previews="mediumSizePreviews"
+        :show-listing-back="showListingBack !== false"
         :tag-color-override="tagBrowseActive ? (tagBrowseColor ?? null) : null"
         :server-color-for="tagBrowseActive ? (serverColorFor ?? null) : null"
+        :can-folder-zip="!!canFolderZip"
         @open="emit('open', $event)"
         @download="emit('download', $event)"
         @delete="emit('delete', $event)"
@@ -227,6 +244,7 @@ function onSurfaceContextMenu(e: MouseEvent) {
         @item-click="(e, item) => emit('itemClick', e, item)"
         @item-activate="emit('itemActivate', $event)"
         @preview-open="emit('previewOpen', $event)"
+        @open-external="emit('openExternal', $event)"
         @drag-start="(e, item) => emit('dragStart', e, item)"
         @selection-context-menu="(x, y) => emit('selectionContextMenu', x, y)"
         @selection-ensure="emit('selectionEnsure', $event)"

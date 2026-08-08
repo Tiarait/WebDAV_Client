@@ -1,0 +1,8 @@
+{
+  "builtAt": "2026-08-08T10:35:34.927Z",
+  "source": "WebDAV_client",
+  "version": "0.3.0",
+  "embedConfig": "embed.webdavfs.json",
+  "uiBase": "/~assets~/",
+  "notes": "Install with: npm run copy:embed-assets -- /abs/path/to/…/assets/client_vue"
+}

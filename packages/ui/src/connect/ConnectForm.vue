@@ -11,7 +11,7 @@ import { t, useI18n } from '../i18n/index.js';
  * Connect / add / edit server form.
  *
  * Two host surfaces in Shell.vue (keep both in sync when changing UX):
- * - `empty-state` — first-run inline card in `.connect-slot` (no session yet)
+ * - WelcomeHome — empty-state hub in `.connect-slot` (no session)
  * - `overlay` — modal via `.connect-panel-overlay` (Add server + / Edit server)
  */
 const { locale } = useI18n();
@@ -49,6 +49,8 @@ const emit = defineEmits<{
       password: string;
       label: string;
       color: ServerColor;
+      /** Always auto — capability is probed on connect. */
+      kind: 'auto';
     },
   ];
   cancel: [];
@@ -99,11 +101,12 @@ function pickColor(id: ServerColor) {
 function onSubmit(e: Event) {
   e.preventDefault();
   emit('connect', {
-    url: url.value,
-    username: username.value,
+    url: url.value.trim(),
+    username: username.value.trim(),
     password: password.value,
-    label: label.value,
+    label: label.value.trim(),
     color: color.value,
+    kind: 'auto',
   });
 }
 

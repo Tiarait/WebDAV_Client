@@ -6,7 +6,12 @@ export interface ZipEntry {
   path: string;
   name: string;
   isDir: boolean;
+  /** Uncompressed size (files). */
   size: number;
+  /** Compressed payload size when known (ZIP). */
+  compressedSize?: number;
+  /** PKZIP compression method (0=store, 8=deflate, …). */
+  compressionMethod?: number;
 }
 
 const EOCD_SIGNATURE = 0x06054b50;
@@ -59,6 +64,8 @@ export function listZipEntries(data: Uint8Array): ZipEntry[] {
           name: file.name,
           isDir,
           size: isDir ? 0 : file.originalSize,
+          compressedSize: isDir ? undefined : file.size,
+          compressionMethod: isDir ? undefined : file.compression,
         });
         return false;
       },

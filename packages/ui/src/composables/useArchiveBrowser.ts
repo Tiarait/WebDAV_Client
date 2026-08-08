@@ -1,9 +1,17 @@
 import { gunzipSync } from 'fflate';
 import { computed, ref, shallowRef } from 'vue';
 import type { DavClient, DavResource } from '@webdav-client/core';
+import { formatBytes } from '@webdav-client/core';
 import { errorMessage } from '../format.js';
 import { t } from '../i18n/index.js';
 import { detectArchiveFormat } from '../archive/formatDetect.js';
+import { createDavFetch } from '../archive/davFetch.js';
+import {
+  ArchiveFetchError,
+  archiveErrorMessage,
+  fetchFullCapped,
+  getMaxFullArchiveBytes,
+} from '../archive/rangeFetch.js';
 import {
   buildArchiveTree,
   getNodeAt,
@@ -13,12 +21,22 @@ import {
 } from '../archive/tree.js';
 import { extractTarEntry, listTarEntries, type TarEntry } from '../archive/tarList.js';
 import { extractZipEntry, listZipEntries } from '../archive/zipList.js';
+import {
+  extractRemoteZipEntry,
+  openRemoteZip,
+  type RemoteZipSession,
+} from '../archive/zipRemote.js';
 
 /** Virtual `DavResource.path` prefix for items rendered from an open archive. */
 export const ARCHIVE_PATH_PREFIX = '!archive/';
 
 export function isArchiveVirtualPath(path: string): boolean {
   return path.startsWith(ARCHIVE_PATH_PREFIX);
+}
+
+export interface ArchiveRemoteRequest {
+  url: string;
+  headers: Record<string, string>;
 }
 
 function virtualPath(archivePath: string, inner: string): string {
@@ -40,6 +58,7 @@ function dirResource(archivePath: string, dir: ArchiveTreeDir): DavResource {
     created: null,
     permissions: null,
     childCount: dir.children.size + dir.files.length,
+    hasPreview: null,
     quotaAvailable: null,
     quotaUsed: null,
   };
@@ -59,6 +78,7 @@ function fileResource(archivePath: string, file: ArchiveTreeFile): DavResource {
     created: null,
     permissions: null,
     childCount: null,
+    hasPreview: null,
     quotaAvailable: null,
     quotaUsed: null,
   };
@@ -73,6 +93,7 @@ function fileResource(archivePath: string, file: ArchiveTreeFile): DavResource {
 export function useArchiveBrowser() {
   const archiveFile = shallowRef<DavResource | null>(null);
   const buffer = shallowRef<Uint8Array | null>(null);
+  const remoteZip = shallowRef<RemoteZipSession | null>(null);
   const tree = shallowRef<ArchiveTreeDir | null>(null);
   const innerPath = ref('');
   const busy = ref(false);
@@ -115,15 +136,76 @@ export function useArchiveBrowser() {
     return path.startsWith(prefix) ? path.slice(prefix.length) : null;
   }
 
-  async function openFromDav(client: DavClient, file: DavResource) {
+  async function resetRemote() {
+    const prev = remoteZip.value;
+    remoteZip.value = null;
+    if (prev) await prev.close().catch(() => {});
+  }
+
+  /**
+   * Open archive for browsing.
+   * ZIP: HTTP Range listing (no full download) when `remote` is provided.
+   * tar / tar.gz: capped full download only.
+   */
+  async function openFromDav(
+    client: DavClient,
+    file: DavResource,
+    opts: { remote?: ArchiveRemoteRequest; signal?: AbortSignal } = {},
+  ) {
     busy.value = true;
     error.value = null;
+    await resetRemote();
+    buffer.value = null;
+    tarEntries.value = null;
+    tree.value = null;
     try {
-      const res = await client.get(file.path);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      const kind = detectArchiveFormat(file.name)?.kind;
+      const kind = detectArchiveFormat(file.name)?.kind ?? 'zip';
+      const knownSize = file.size;
+
+      if (kind === 'zip' && opts.remote) {
+        try {
+          const session = await openRemoteZip(
+            opts.remote.url,
+            opts.remote.headers,
+            { signal: opts.signal, fetch: createDavFetch(client) },
+          );
+          remoteZip.value = session;
+          tree.value = buildArchiveTree(session.entries);
+          archiveFile.value = file;
+          innerPath.value = '';
+          return;
+        } catch (e) {
+          // Fall back to capped full download only for small archives.
+          if (
+            knownSize != null &&
+            knownSize > getMaxFullArchiveBytes()
+          ) {
+            throw e;
+          }
+        }
+      }
+
+      const prepared = client.prepareGet(file.path);
+      const remote = opts.remote ?? prepared;
+      const bytes = await fetchFullCapped(
+        remote.url,
+        remote.headers,
+        getMaxFullArchiveBytes(),
+        knownSize,
+        { signal: opts.signal, fetch: createDavFetch(client) },
+      );
+
       if (kind === 'tar' || kind === 'tar.gz') {
         const tarBytes = kind === 'tar.gz' ? gunzipSync(bytes) : bytes;
+        if (tarBytes.byteLength > getMaxFullArchiveBytes()) {
+          throw new ArchiveFetchError(
+            'too_large',
+            t(
+              'Archive exceeds preview size limit (%s).',
+              formatBytes(tarBytes.byteLength),
+            ),
+          );
+        }
         const entries = listTarEntries(tarBytes);
         buffer.value = tarBytes;
         tarEntries.value = new Map(entries.map((e) => [e.path, e]));
@@ -141,7 +223,8 @@ export function useArchiveBrowser() {
       tree.value = null;
       tarEntries.value = null;
       archiveFile.value = null;
-      error.value = errorMessage(e);
+      await resetRemote();
+      error.value = archiveErrorMessage(e) || errorMessage(e);
     } finally {
       busy.value = false;
     }
@@ -168,18 +251,41 @@ export function useArchiveBrowser() {
     tarEntries.value = null;
     innerPath.value = '';
     error.value = null;
+    busy.value = false;
+    void resetRemote();
   }
 
-  /** Decompress (zip) or slice (tar) one entry's bytes from the already-loaded archive buffer. */
-  function extractBlob(inner: string): Blob | null {
-    if (!buffer.value) return null;
+  /** Decompress (zip) or slice (tar) one entry — may Range-fetch for remote ZIP. */
+  async function extractBlob(inner: string): Promise<Blob | null> {
     try {
+      if (remoteZip.value) {
+        return await extractRemoteZipEntry(remoteZip.value, inner);
+      }
+      if (!buffer.value) return null;
       if (tarEntries.value) {
         const entry = tarEntries.value.get(inner);
         if (!entry) throw new Error(t('File not found in archive.'));
+        if (entry.size > getMaxFullArchiveBytes()) {
+          throw new ArchiveFetchError(
+            'too_large',
+            t(
+              'File is too large to extract in the browser (%s).',
+              formatBytes(entry.size),
+            ),
+          );
+        }
         return new Blob([new Uint8Array(extractTarEntry(buffer.value, entry))]);
       }
       const bytes = extractZipEntry(buffer.value, inner);
+      if (bytes.byteLength > getMaxFullArchiveBytes()) {
+        throw new ArchiveFetchError(
+          'too_large',
+          t(
+            'File is too large to extract in the browser (%s).',
+            formatBytes(bytes.byteLength),
+          ),
+        );
+      }
       return new Blob([new Uint8Array(bytes)]);
     } catch (e) {
       error.value = errorMessage(e);
@@ -187,10 +293,10 @@ export function useArchiveBrowser() {
     }
   }
 
-  function downloadInner(item: DavResource) {
+  async function downloadInner(item: DavResource) {
     const inner = innerFromVirtualPath(item.path);
     if (inner == null) return;
-    const blob = extractBlob(inner);
+    const blob = await extractBlob(inner);
     if (!blob) return;
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');

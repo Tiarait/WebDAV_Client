@@ -6,6 +6,7 @@ export type {
   DavPutOptions,
   DavResource,
   DavTransport,
+  SyncCollectionResult,
 } from './types.js';
 
 export {
@@ -32,9 +33,12 @@ export {
   pickCreated,
   pickModified,
   sameInstant,
+  syncCollectionXml,
 } from './props.js';
 
 export { parsePropfindXml } from './listing.js';
+export { mergeListingDelta } from './listingSync.js';
+export { parseSyncCollectionXml, parseSyncToken } from './syncCollection.js';
 
 export {
   elementsByLocalName,

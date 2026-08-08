@@ -1,28 +1,69 @@
 /**
- * Editable-file detection — subset port of pred's `editor.js` EDITABLE_EXTENSIONS/MIMES.
- * Used to decide whether the "Edit" menu action should be offered for a file.
+ * Shared text / editable extension + mime detection.
+ * Aligned with modern WebDAV FS `client/…/editor.js` EDITABLE_* lists.
  */
 
-const EDITABLE_EXTENSIONS = new Set([
-  'txt', 'md', 'markdown', 'mdown', 'log', 'rst', 'csv', 'tsv',
-  'json', 'jsonc', 'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'env', 'properties', 'sql',
-  'html', 'htm', 'xml', 'xhtml', 'svg', 'xsl', 'plist',
-  'js', 'cjs', 'mjs', 'jsx', 'ts', 'tsx', 'vue',
+const TEXT_EXTENSIONS = new Set([
+  'txt', 'md', 'markdown', 'mdown', 'log', 'rst', 'adoc', 'nfo',
+  'csv', 'tsv', 'json', 'jsonc', 'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'env', 'properties', 'lock', 'sql',
+  'html', 'htm', 'xml', 'xhtml', 'svg', 'svgz', 'xsl', 'plist',
+  'js', 'cjs', 'mjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'map',
   'css', 'scss', 'sass', 'less',
-  'sh', 'bash', 'zsh', 'bat', 'cmd', 'ps1',
-  'py', 'pyw', 'rb', 'php', 'pl', 'java', 'kt', 'swift', 'go', 'cs', 'c', 'h', 'cpp', 'cc', 'rs',
+  'sh', 'bash', 'zsh', 'bat', 'cmd', 'ps1', 'psm1',
+  'py', 'pyw', 'rb', 'php', 'pl', 'java', 'kt', 'kts', 'swift', 'go', 'cs',
+  'c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'hh', 'rs',
+  'lua', 'graphql', 'gql', 'proto', 'tf', 'hcl', 'tex', 'bib', 'drawio',
+  'm3u', 'm3u8', 'mcfunction',
 ]);
 
-const EDITABLE_MIME_PATTERNS = [/^text\//i, /\+json$/i, /^application\/json$/i, /^application\/xml$/i];
+const TEXT_MIME_PATTERNS: Array<RegExp | string> = [
+  /^text\//i,
+  /^application\/x-empty$/i,
+  /^application\/json$/i,
+  /\+json$/i,
+  /^application\/javascript$/i,
+  /^application\/xml$/i,
+  /^application\/sql$/i,
+  /^application\/x-yaml$/i,
+  /^application\/yaml$/i,
+  /^audio\/x-m3u$/i,
+  /^audio\/mpegurl$/i,
+  /^audio\/x-mpegurl$/i,
+  /^application\/vnd\.apple\.mpegurl$/i,
+  /^application\/x-mpegURL$/i,
+  /^image\/svg\+xml$/i,
+];
 
-function extensionOf(name: string): string {
+export function extensionOf(name: string): string {
   const clean = String(name || '').split(/[?#]/)[0] ?? '';
   const dot = clean.lastIndexOf('.');
   return dot > 0 && dot < clean.length - 1 ? clean.slice(dot + 1).toLowerCase() : '';
 }
 
-/** True when a file's extension (or mime, if given) is one we can safely open in a text editor. */
+function mimeMatchesText(mime: string): boolean {
+  const m = mime.split(';')[0]?.trim() || '';
+  if (!m) return false;
+  return TEXT_MIME_PATTERNS.some((p) =>
+    typeof p === 'string' ? p.toLowerCase() === m.toLowerCase() : p.test(m),
+  );
+}
+
+/** Playlist / MPEGURL — text even when servers send `audio/*` mime. */
+export function isPlaylistText(name: string, mime?: string | null): boolean {
+  const ext = extensionOf(name);
+  if (ext === 'm3u' || ext === 'm3u8') return true;
+  const m = (mime || '').split(';')[0]?.trim().toLowerCase() || '';
+  return /mpegurl|x-m3u/i.test(m);
+}
+
+/** True when a file should open as text preview / source. */
+export function isTextFile(name: string, mime?: string | null): boolean {
+  if (isPlaylistText(name, mime)) return true;
+  if (mime && mimeMatchesText(mime)) return true;
+  return TEXT_EXTENSIONS.has(extensionOf(name));
+}
+
+/** True when the Edit action should be offered. */
 export function isEditableFile(name: string, mime?: string | null): boolean {
-  if (mime && EDITABLE_MIME_PATTERNS.some((p) => p.test(mime))) return true;
-  return EDITABLE_EXTENSIONS.has(extensionOf(name));
+  return isTextFile(name, mime);
 }

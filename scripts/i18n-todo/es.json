@@ -1,0 +1,8 @@
+{
+  "Archive exceeds preview size limit (%s).": "Archive exceeds preview size limit (%s).",
+  "Archive is %s. Preview requires downloading the file (limit %s).": "Archive is %s. Preview requires downloading the file (limit %s).",
+  "Color": "Color",
+  "ConnectTitle": "WebDAV FS",
+  "File is too large to preview in the browser (%s).": "File is too large to preview in the browser (%s).",
+  "Server does not support partial download (HTTP Range). Archive preview was cancelled to avoid downloading the entire file.": "Server does not support partial download (HTTP Range). Archive preview was cancelled to avoid downloading the entire file."
+}

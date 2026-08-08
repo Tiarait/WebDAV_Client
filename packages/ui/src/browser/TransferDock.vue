@@ -12,10 +12,13 @@ import {
 } from '../dav/transferUi.js';
 import type { DownloadRow } from '../composables/useDownloadQueue.js';
 import type { UploadRow } from '../composables/useUploadQueue.js';
+import type { CrossServerRow } from '../composables/useCrossServerQueue.js';
 import { useTransferDockLayout } from '../composables/useTransferDockLayout.js';
+import { createBackdropPressGuard } from './dismissOutside.js';
 
 export type DockUploadRow = UploadRow;
 export type DockDownloadRow = DownloadRow;
+export type DockXferRow = CrossServerRow;
 
 interface DockItem {
   id: string;
@@ -27,18 +30,26 @@ interface DockItem {
   error?: string;
   size?: number;
   startedAt?: number;
+  xferMode?: CrossServerRow['mode'];
+  destFolder?: string;
+  destServerId?: string | null;
 }
 
 const props = defineProps<{
   uploadVisible: boolean;
   downloadVisible: boolean;
+  xferVisible?: boolean;
   uploadRows: DockUploadRow[];
   downloadRows: DockDownloadRow[];
+  xferRows?: DockXferRow[];
   uploadCanceling: boolean;
   downloadCanceling: boolean;
+  xferCanceling?: boolean;
   showUploadPicker?: boolean;
   /** OS file drag hovering the window — force expanded (state 1) with blur. */
   osDropHover?: boolean;
+  /** Dual-pane layout — lift mini/panel above pane status strips. */
+  dualPane?: boolean;
   /** Bumped when toolbar Upload asks to open fully expanded on Transfers. */
   expandRequest?: number;
 }>();
@@ -53,6 +64,7 @@ const emit = defineEmits<{
   removeOne: [payload: { kind: TransferDirection; id: string }];
   retry: [payload: { kind: TransferDirection; id: string }];
   showError: [payload: { kind: TransferDirection; id: string; error: string }];
+  openDest: [payload: { destFolder: string; destServerId?: string | null }];
 }>();
 
 const filter = ref<TransferFilter>('active');
@@ -61,7 +73,11 @@ const nowTick = ref(Date.now());
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 
 const visible = computed(
-  () => props.uploadVisible || props.downloadVisible || !!props.osDropHover,
+  () =>
+    props.uploadVisible ||
+    props.downloadVisible ||
+    !!props.xferVisible ||
+    !!props.osDropHover,
 );
 
 const items = computed<DockItem[]>(() => {
@@ -75,6 +91,8 @@ const items = computed<DockItem[]>(() => {
     error: r.error,
     size: r.size,
     startedAt: r.startedAt,
+    destFolder: r.destFolder,
+    destServerId: r.destServerId,
   }));
   const down: DockItem[] = props.downloadRows.map((r) => ({
     id: r.id,
@@ -85,7 +103,21 @@ const items = computed<DockItem[]>(() => {
     error: r.error,
     startedAt: r.startedAt,
   }));
-  return [...up, ...down];
+  const xfer: DockItem[] = (props.xferRows || []).map((r) => ({
+    id: r.id,
+    kind: 'xfer',
+    name: r.name,
+    subPath: r.subPath || undefined,
+    status: r.status,
+    progress: r.progress,
+    error: r.error,
+    size: r.size,
+    startedAt: r.startedAt,
+    xferMode: r.mode,
+    destFolder: r.mode === 'delete' ? undefined : r.destFolder,
+    destServerId: r.mode === 'delete' ? undefined : r.destServerId,
+  }));
+  return [...up, ...down, ...xfer];
 });
 
 const activeItems = computed(() => items.value.filter((i) => isTransferActiveStatus(i.status)));
@@ -97,7 +129,9 @@ const filteredItems = computed(() =>
 );
 const hasActive = computed(() => activeItems.value.length > 0);
 const hasFinished = computed(() => finishedItems.value.length > 0);
-const canceling = computed(() => props.uploadCanceling || props.downloadCanceling);
+const canceling = computed(
+  () => props.uploadCanceling || props.downloadCanceling || !!props.xferCanceling,
+);
 
 const {
   mode,
@@ -110,6 +144,7 @@ const {
 } = useTransferDockLayout({
   osDropHover: () => !!props.osDropHover,
   expandRequest: () => props.expandRequest ?? 0,
+  dualPane: () => !!props.dualPane,
   visible,
   hasActive,
   hasFinished,
@@ -121,6 +156,9 @@ const uploadActive = computed(
 );
 const downloadActive = computed(
   () => activeItems.value.filter((i) => i.kind === 'download').length,
+);
+const xferActive = computed(
+  () => activeItems.value.filter((i) => i.kind === 'xfer').length,
 );
 
 const overallProgress = computed(() => {
@@ -158,13 +196,22 @@ const summaryLine = computed(() => {
         : t('%d downloading', downloadActive.value),
     );
   }
+  if (xferActive.value) {
+    parts.push(
+      xferActive.value === 1
+        ? t('1 transferring')
+        : t('%d transferring', xferActive.value),
+    );
+  }
   if (parts.length) return parts.join(' · ');
   if (finishedItems.value.some((i) => i.status === 'failed')) {
     return t('Transfers finished with errors');
   }
-  if (finishedItems.value.length) return t('All transfers finished');
+  // “All transfers finished” only on the mini bar — panel/expanded already list rows.
+  if (finishedItems.value.length && mode.value === 'mini') {
+    return t('All transfers finished');
+  }
   if (props.osDropHover) return t('Drop files to upload');
-  if (props.showUploadPicker) return t('Choose files or a folder');
   return t('No transfers in progress');
 });
 
@@ -196,6 +243,10 @@ function statusLabel(status: string): string {
       return t('Uploading');
     case 'downloading':
       return t('Downloading');
+    case 'copying':
+      return t('Copying…');
+    case 'deleting':
+      return t('Deleting…');
     case 'saving':
       return t('Saving…');
     case 'done':
@@ -229,10 +280,13 @@ function rowMeta(item: DockItem): string {
   return bits.filter(Boolean).join(' · ');
 }
 
-function onBackdropClick() {
+function onBackdropClick(e: MouseEvent) {
+  if (!xferBackdropGuard.shouldDismiss(e)) return;
   // Leave fully expanded (state 1) → normal panel (state 2), keep transfers open.
   setMode('panel', { pinned: false });
 }
+
+const xferBackdropGuard = createBackdropPressGuard();
 
 function toggleExpanded() {
   if (mode.value === 'expanded') setMode('panel', { pinned: false });
@@ -256,7 +310,26 @@ function onRowRemove(item: DockItem) {
 function onRowClick(item: DockItem) {
   if (item.status === 'failed' && item.error) {
     emit('showError', { kind: item.kind, id: item.id, error: item.error });
+    return;
   }
+  if (
+    item.status === 'done' &&
+    item.kind !== 'download' &&
+    item.destFolder
+  ) {
+    emit('openDest', {
+      destFolder: item.destFolder,
+      destServerId: item.destServerId,
+    });
+  }
+}
+
+function rowOpenable(item: DockItem): boolean {
+  return (
+    item.status === 'done' &&
+    item.kind !== 'download' &&
+    !!item.destFolder
+  );
 }
 </script>
 
@@ -266,6 +339,7 @@ function onRowClick(item: DockItem) {
       <div
         v-if="visible && mode === 'expanded'"
         class="wd-xfer-backdrop"
+        @pointerdown="xferBackdropGuard.onPointerDown"
         @click="onBackdropClick"
       />
     </Transition>
@@ -324,7 +398,7 @@ function onRowClick(item: DockItem) {
             </span>
             <span class="wd-xfer-mini-text">
               <strong>{{ summaryLine }}</strong>
-              <span v-if="overallEta">{{ t('Est. time: %s', overallEta) }}</span>
+              <span v-if="overallEta">~ {{ overallEta }}</span>
               <span v-else>{{ t('Tap to expand') }}</span>
             </span>
             <span class="wd-xfer-mini-chevron icon sm" data-icon="chevron-up" aria-hidden="true" />
@@ -413,14 +487,24 @@ function onRowClick(item: DockItem) {
                 v-for="item in filteredItems"
                 :key="`${item.kind}-${item.id}`"
                 class="wd-xfer-row"
+                :class="{ 'is-openable': rowOpenable(item) }"
                 :data-kind="item.kind"
                 :data-status="item.status"
+                :title="rowOpenable(item) ? t('Open destination folder') : undefined"
                 @click="onRowClick(item)"
               >
                 <span class="wd-xfer-kind" :data-kind="item.kind" aria-hidden="true">
                   <span
                     class="icon"
-                    :data-icon="item.kind === 'upload' ? 'upload' : 'download'"
+                    :data-icon="
+                      item.kind === 'upload'
+                        ? 'upload'
+                        : item.kind === 'xfer'
+                          ? item.xferMode === 'delete'
+                            ? 'delete'
+                            : 'copy'
+                          : 'download'
+                    "
                   />
                 </span>
                 <div class="wd-xfer-main">
@@ -490,9 +574,9 @@ function onRowClick(item: DockItem) {
             </div>
 
             <footer class="wd-xfer-foot">
-              <div class="wd-xfer-foot-meta">
+              <div v-if="hasActive || overallEta" class="wd-xfer-foot-meta">
                 <strong>{{ summaryLine }}</strong>
-                <span v-if="overallEta">{{ t('Est. time: %s', overallEta) }}</span>
+                <span v-if="overallEta">~ {{ overallEta }}</span>
               </div>
               <div class="wd-xfer-foot-actions">
                 <button
@@ -501,7 +585,7 @@ function onRowClick(item: DockItem) {
                   class="dlg-btn dlg-btn-secondary"
                   @click="emit('clearFinished')"
                 >
-                  {{ t('Clear finished') }}
+                  {{ t('Clear') }}
                 </button>
                 <button
                   v-if="hasActive"

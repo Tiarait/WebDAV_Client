@@ -2,6 +2,7 @@
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { encode } from 'uqr';
 import { t, useI18n } from '../i18n/index.js';
+import { createBackdropPressGuard } from './dismissOutside.js';
 
 const { locale } = useI18n();
 
@@ -69,8 +70,10 @@ async function onCopy() {
   }, 2000);
 }
 
+const overlayGuard = createBackdropPressGuard();
+
 function onOverlayClick(e: MouseEvent) {
-  if (e.target === e.currentTarget) emit('close');
+  if (overlayGuard.shouldDismiss(e)) emit('close');
 }
 
 function onKey(e: KeyboardEvent) {
@@ -90,6 +93,7 @@ function onKey(e: KeyboardEvent) {
       role="dialog"
       aria-modal="true"
       tabindex="-1"
+      @pointerdown="overlayGuard.onPointerDown"
       @click="onOverlayClick"
       @keydown="onKey"
     >

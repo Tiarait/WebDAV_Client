@@ -1,10 +1,12 @@
 import { parsePropfindXml } from './listing.js';
+import { mergeListingDelta } from './listingSync.js';
 import {
   ensureCollectionUrl,
   joinDavUrl,
   normalizeBaseUrl,
 } from './paths.js';
-import { PROPFIND_LISTING_XML, PROPFIND_META_XML } from './props.js';
+import { PROPFIND_LISTING_XML, PROPFIND_META_XML, syncCollectionXml } from './props.js';
+import { parseSyncCollectionXml } from './syncCollection.js';
 import type {
   DavClientOptions,
   DavListing,
@@ -12,6 +14,7 @@ import type {
   DavPutOptions,
   DavResource,
   DavTransport,
+  SyncCollectionResult,
 } from './types.js';
 
 export class DavError extends Error {
@@ -28,15 +31,73 @@ export class DavError extends Error {
   }
 }
 
+/** English diagnostic for HTTP status (+ optional proxy/body detail). Kept untranslated. */
 export function formatDavHttpError(
   status: number,
   statusText: string,
   body = '',
 ): string {
-  const snippet = body.trim().slice(0, 200);
-  return snippet
-    ? `WebDAV ${status} ${statusText}: ${snippet}`
+  const detail = body.trim().replace(/\s+/g, ' ').slice(0, 240);
+  const explained = explainDavHttpStatus(status, detail);
+  if (explained) return explained;
+  return detail
+    ? `WebDAV ${status} ${statusText}: ${detail}`
     : `WebDAV ${status} ${statusText}`;
+}
+
+function explainDavHttpStatus(status: number, detail: string): string | null {
+  switch (status) {
+    case 401:
+      return detail
+        ? `Authentication failed (401): wrong username/password, or login required. ${detail}`
+        : 'Authentication failed (401): wrong username/password, or the server requires login (anonymous not allowed).';
+    case 403:
+      return detail
+        ? `Access denied (403): ${detail}`
+        : 'Access denied (403): credentials were rejected or this account cannot access the URL.';
+    case 404:
+      return detail
+        ? `Not found (404): check the WebDAV URL path. ${detail}`
+        : 'Not found (404): check the WebDAV URL path.';
+    case 405:
+      return 'Method not allowed (405): this URL does not support WebDAV PROPFIND (wrong path or not a WebDAV endpoint).';
+    case 423:
+      return 'Locked (423): the resource is locked on the server.';
+    case 501:
+      return 'Not implemented (501): the server does not support this WebDAV method.';
+    case 502:
+    case 503:
+    case 504:
+      return explainGatewayStatus(status, detail);
+    default:
+      return null;
+  }
+}
+
+function explainGatewayStatus(status: number, detail: string): string {
+  const d = detail.toLowerCase();
+  if (/econnrefused|connection refused/.test(d)) {
+    return `Server unreachable (${status}): connection refused — wrong host/port, or nothing is listening.`;
+  }
+  if (/enotfound|getaddrinfo|dns/.test(d)) {
+    return `Server unreachable (${status}): DNS lookup failed — check the hostname.`;
+  }
+  if (/etimedout|timeout|aborted|econnreset/.test(d)) {
+    return `Server unreachable (${status}): connection timed out or was reset.`;
+  }
+  if (/enetunreach|ehostunreach/.test(d)) {
+    return `Server unreachable (${status}): network unreachable from this device.`;
+  }
+  if (/cert|ssl|tls|unable to verify/.test(d)) {
+    return `TLS/SSL error (${status}): ${detail || 'certificate problem'}.`;
+  }
+  if (!detail || /^fetch failed$/i.test(detail)) {
+    return `Server unreachable (${status}): could not connect — check the URL, LAN reachability, and that the server is running.`;
+  }
+  if (/upstream unreachable/i.test(detail)) {
+    return `Server unreachable (${status}): ${detail}`;
+  }
+  return `Server unreachable (${status}): ${detail}`;
 }
 
 function basicAuthHeader(username: string, password: string): string {
@@ -61,7 +122,12 @@ export class DavClient {
   }
 
   setAuth(username: string, password: string): void {
-    this.authHeader = basicAuthHeader(username, password);
+    // Empty password → no Authorization header (browser Basic cache / anonymous).
+    if (password == null || String(password).length === 0) {
+      this.authHeader = null;
+      return;
+    }
+    this.authHeader = basicAuthHeader(username || '', password);
   }
 
   clearAuth(): void {
@@ -89,7 +155,16 @@ export class DavClient {
     if (!headers.has('X-WebDAV-Client-Base')) {
       headers.set('X-WebDAV-Client-Base', this.baseUrl);
     }
-    const response = await this.transport(url, { ...init, method, headers });
+    const next: RequestInit = { ...init, method, headers };
+    // Chromium requires `duplex: 'half'` to stream a ReadableStream request body.
+    // Blob/File/ArrayBuffer uploads (normal upload queue) never hit this branch.
+    if (
+      typeof ReadableStream !== 'undefined' &&
+      init.body instanceof ReadableStream
+    ) {
+      (next as RequestInit & { duplex?: string }).duplex = 'half';
+    }
+    const response = await this.transport(url, next);
     return response;
   }
 
@@ -101,10 +176,15 @@ export class DavClient {
 
   async list(path = '/', depth: 0 | 1 = 1, signal?: AbortSignal): Promise<DavListing> {
     const url = ensureCollectionUrl(this.url(path));
+    // Depth 0 (stat/Properties): never reuse a cached body. Depth 1 listings may
+    // revalidate (`no-cache`) — avoids stale max-age without forcing no-store.
+    const cacheMode: RequestCache = depth === 0 ? 'no-store' : 'no-cache';
     const response = await this.request('PROPFIND', url, {
+      cache: cacheMode,
       headers: {
         Depth: String(depth),
         'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': depth === 0 ? 'no-store' : 'no-cache',
       },
       body: PROPFIND_LISTING_XML,
       signal,
@@ -114,13 +194,47 @@ export class DavClient {
     return parsePropfindXml(url, xml, this.baseUrl);
   }
 
+  /**
+   * RFC 6578 incremental collection sync. Pass `syncToken` from a prior listing;
+   * omit for an initial sync (all direct children).
+   */
+  async syncCollection(
+    path = '/',
+    syncToken?: string | null,
+    signal?: AbortSignal,
+  ): Promise<SyncCollectionResult> {
+    const url = ensureCollectionUrl(this.url(path));
+    const response = await this.request('REPORT', url, {
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+      body: syncCollectionXml(syncToken),
+      signal,
+    });
+    await this.ensureOk(response);
+    const xml = await response.text();
+    return parseSyncCollectionXml(url, xml, this.baseUrl);
+  }
+
+  /** Merge a sync-collection delta into an existing listing snapshot. */
+  mergeListingDelta(base: DavListing, delta: SyncCollectionResult): DavListing {
+    return mergeListingDelta(base, delta);
+  }
+
   async stat(path: string, signal?: AbortSignal): Promise<DavResource | null> {
     const listing = await this.list(path, 0, signal);
     return listing.self;
   }
 
   async get(path: string, signal?: AbortSignal): Promise<Response> {
-    const response = await this.request('GET', path, { signal });
+    const response = await this.request('GET', path, {
+      signal,
+      // Preview/editor reloads must not reuse a stale browser HTTP cache (esp. text/markdown).
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' },
+    });
     return this.ensureOk(response);
   }
 
@@ -165,6 +279,13 @@ export class DavClient {
     if (options.contentType) headers['Content-Type'] = options.contentType;
     if (options.etag) headers['If-Match'] = options.etag;
     if (options.overwrite === false) headers.Overwrite = 'F';
+    if (
+      options.contentLength != null &&
+      Number.isFinite(options.contentLength) &&
+      options.contentLength >= 0
+    ) {
+      headers['Content-Length'] = String(Math.floor(options.contentLength));
+    }
     return { url, headers };
   }
 

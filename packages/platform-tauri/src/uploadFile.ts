@@ -23,9 +23,8 @@ export async function uploadFromPath(options: {
   onProgress?: (pct: number) => void;
 }): Promise<void> {
   if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  const progressEvent = options.onProgress
-    ? `upload-progress-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
-    : undefined;
+  const cancelId = `upload-path-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const progressEvent = options.onProgress ? cancelId : undefined;
   let unlisten: (() => void) | undefined;
   if (progressEvent && options.onProgress) {
     const { listen } = await import('@tauri-apps/api/event');
@@ -34,6 +33,10 @@ export async function uploadFromPath(options: {
       options.onProgress?.(pct);
     });
   }
+  const onAbort = () => {
+    void invoke('cancel_native_transfer', { id: cancelId });
+  };
+  options.signal?.addEventListener('abort', onAbort, { once: true });
   try {
     await invoke('upload_path_put', {
       path: options.path,
@@ -41,8 +44,16 @@ export async function uploadFromPath(options: {
       headers: options.headers,
       contentType: options.contentType || 'application/octet-stream',
       progressEvent: progressEvent ?? null,
+      cancelId,
     });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (options.signal?.aborted || /canceled/i.test(msg)) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    throw err;
   } finally {
+    options.signal?.removeEventListener('abort', onAbort);
     unlisten?.();
   }
 }
@@ -52,6 +63,15 @@ export async function expandUploadPaths(
 ): Promise<{ path: string; name: string; relativePath: string; size: number }[]> {
   if (!paths.length) return [];
   return invoke('expand_upload_paths', { paths });
+}
+
+/** Native rfd open dialog — files or folders. Empty array if cancelled. */
+export async function pickUploadPaths(options: {
+  directory?: boolean;
+} = {}): Promise<string[]> {
+  return invoke<string[]>('pick_upload_paths', {
+    directory: !!options.directory,
+  });
 }
 
 /**

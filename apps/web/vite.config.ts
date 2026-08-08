@@ -14,7 +14,8 @@ type EmbedFile = {
 };
 
 function readEmbedConfig(): EmbedFile {
-  const p = path.join(__dirname, 'embed.config.json');
+  const name = process.env.WD_EMBED_CONFIG || 'embed.config.json';
+  const p = path.isAbsolute(name) ? name : path.join(__dirname, name);
   if (!fs.existsSync(p)) return {};
   try {
     return JSON.parse(fs.readFileSync(p, 'utf8')) as EmbedFile;

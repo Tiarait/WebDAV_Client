@@ -167,6 +167,10 @@
   padding: 0;
   width: 36px;
 }
+.wd-toolbar .tb-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 
 /* Red dot on the "more" toolbar button while the clipboard holds cut/copy items */
 .tb-more {
@@ -324,7 +328,10 @@ main .table-wrap > table { margin-top: 6px; width: 100%; }
 
 /* Table area container */
 .table-wrap { padding: 0 4px 12px; min-height: 88vh; display: flex; flex-direction: column; }
-.table-wrap.connect-mode { min-height: calc(100vh - var(--topbar-height, 57px) - 12px); }
+.table-wrap.connect-mode {
+  min-height: calc(100vh - var(--topbar-height, 57px) - 12px);
+  padding-bottom: 0;
+}
 
 /* Subtitle wraps and remains visible on mobile */
 .wd-header .subtitle {

@@ -5,6 +5,7 @@ import { t } from '../../i18n/index.js';
 import { formatListingStats, formatSelectionStats } from '../../format/listingStats.js';
 import { folderNameFromPath } from '../locationHash.js';
 import { hostLabel } from '../useServersRegistry.js';
+import { readHostUserName, resolveAccountUserName } from '../hostUser.js';
 import { performHostLogout } from '../../browser/hostLogout.js';
 import {
   settingsCategoryLabel,
@@ -37,7 +38,12 @@ export interface BrowserHeaderDeps {
   search: ReturnType<typeof useSearch>;
   dav: ReturnType<typeof useDavSession>;
   servers: ReturnType<typeof useServersRegistry>;
-  secondary: { folderSelf: { value: { quotaAvailable?: number | null } | null } };
+  sessionRestoring?: Ref<boolean>;
+  secondary: {
+    folderSelf: {
+      value: { quotaAvailable?: number | null; quotaUsed?: number | null } | null;
+    };
+  };
 }
 
 /** Topbar title, subtitle, per-pane status, and account chrome. */
@@ -62,11 +68,14 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
     search,
     dav,
     servers,
+    sessionRestoring,
     secondary,
   } = deps;
 
   /** Pred topbar title: Settings, selection, folder name, or server name at root. */
   const headerTitle = computed(() => {
+    // Keep chrome stable under the boot splash (no PRO→FS / connect flashes).
+    if (sessionRestoring?.value) return title;
     if (overlay.value === 'settings') return t('Settings');
     if (selectionChrome.value) {
       const n =
@@ -77,6 +86,16 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
     }
     // Dual: keep chrome stable — folder / tags / stats live in each pane.
     if (dualPane.value && dav.session.value) return title;
+    // Single-pane search: show scope in the title (dual keeps brand title).
+    if (search.active.value && dav.session.value) {
+      if (search.scope.value === 'all') return t('Search: All folders');
+      const folder =
+        folderNameFromPath(dav.path.value) ||
+        servers.active.value?.label ||
+        hostLabel(dav.session.value.baseUrl) ||
+        title;
+      return t('Search: %s', folder);
+    }
     if (tagBrowseShowingA.value) return tagBrowse.title.value;
     if (!dav.session.value) return title;
     if (archive.open.value) {
@@ -102,6 +121,7 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
 
   /** Pred topbar subtitle: settings category, listing stats, or selection breakdown. */
   const headerSubtitle = computed(() => {
+    if (sessionRestoring?.value) return '';
     if (overlay.value === 'settings') {
       return t(settingsCategoryLabel(settingsCategory.value));
     }
@@ -126,6 +146,7 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
     return formatListingStats(
       listingItems.value,
       dav.folderSelf.value?.quotaAvailable ?? null,
+      dav.folderSelf.value?.quotaUsed ?? null,
     );
   });
 
@@ -140,6 +161,7 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
     return formatListingStats(
       listingItems.value,
       dav.folderSelf.value?.quotaAvailable ?? null,
+      dav.folderSelf.value?.quotaUsed ?? null,
     );
   });
 
@@ -155,6 +177,7 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
     return formatListingStats(
       secondaryListingItems.value,
       secondary.folderSelf.value?.quotaAvailable ?? null,
+      secondary.folderSelf.value?.quotaUsed ?? null,
     );
   });
 
@@ -170,8 +193,12 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
   });
 
   const accountDisplayName = computed(() => {
-    const user =
-      servers.active.value?.user?.trim() || platform.config.davUser?.trim() || '';
+    const user = resolveAccountUserName({
+      sessionUser: dav.session.value?.username,
+      hostUser: readHostUserName(),
+      configUser: platform.config.davUser,
+      storedUser: servers.active.value?.user,
+    });
     return user || t('Guest');
   });
 
@@ -181,12 +208,7 @@ export function useBrowserHeader(deps: BrowserHeaderDeps) {
     return base ? hostLabel(base) : '';
   });
 
-  const canLogout = computed(() => {
-    if (!platform.config.canLogout) return false;
-    const user =
-      servers.active.value?.user?.trim() || platform.config.davUser?.trim() || '';
-    return !!user;
-  });
+  const canLogout = computed(() => !!platform.config.canLogout);
 
   async function onAccountLogout() {
     if (!canLogout.value) return;

@@ -82,28 +82,68 @@ export async function copyItemsTo(
   });
 }
 
-export async function deleteItems(
-  ctx: TransferCtx,
-  list: DavResource[],
+export async function confirmDelete(
+  ask: AskConfirm,
+  list: Array<{ name: string }>,
 ): Promise<boolean> {
   if (!list.length) return false;
   const label =
     list.length === 1
       ? t('Delete “%s”?', list[0]!.name)
       : t('Delete %d items?', list.length);
-  const ok = await ctx.ask(label, {
+  return ask(label, {
     title: t('Delete'),
     okLabel: t('Delete'),
     icon: 'delete',
     danger: true,
   });
-  if (!ok) return false;
+}
+
+/** Sequential DELETE — progress callback is finished count. */
+export async function executeDeletes(
+  client: DavClient,
+  list: Array<{ path: string; name: string; isDir: boolean }>,
+  opts?: {
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number) => void;
+  },
+): Promise<{ ok: number; failed: Array<{ name: string; error: string }> }> {
+  const total = list.length;
+  let ok = 0;
+  const failed: Array<{ name: string; error: string }> = [];
+  for (let i = 0; i < list.length; i += 1) {
+    if (opts?.signal?.aborted) break;
+    const item = list[i]!;
+    try {
+      await client.delete(opPath(item), opts?.signal);
+      ok += 1;
+    } catch (e) {
+      if (opts?.signal?.aborted) break;
+      failed.push({
+        name: item.name,
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
+    opts?.onProgress?.(i + 1, total);
+  }
+  return { ok, failed };
+}
+
+export async function deleteItems(
+  ctx: TransferCtx,
+  list: DavResource[],
+  opts?: { alreadyConfirmed?: boolean },
+): Promise<boolean> {
+  if (!list.length) return false;
+  if (!opts?.alreadyConfirmed && !(await confirmDelete(ctx.ask, list))) return false;
   return withBusy(ctx.busy, ctx.error, false, async () => {
-    for (const item of list) {
-      await ctx.client.delete(opPath(item));
+    const { ok, failed } = await executeDeletes(ctx.client, list);
+    if (failed.length) {
+      const first = failed[0]!;
+      ctx.error.value = `${first.name}: ${first.error}`;
     }
     await ctx.refresh(ctx.client, ctx.path);
-    return true;
+    return ok > 0;
   });
 }
 

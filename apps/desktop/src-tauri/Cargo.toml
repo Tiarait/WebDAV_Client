@@ -1,6 +1,6 @@
 [package]
 name = "webdav-client"
-version = "0.1.0"
+version = "0.3.0"
 description = "WebDAV Client by TiarApps"
 authors = ["TiarApps <tiar.develop@gmail.com>"]
 license = "Apache-2.0"

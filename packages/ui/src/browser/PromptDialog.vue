@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import type { PromptRequest } from '../dialogs/types.js';
+import { createBodyDialogHold } from '../dialogs/bodyDialogClass.js';
 import { t, useI18n } from '../i18n/index.js';
 
 const { locale } = useI18n();
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const dlgRef = ref<HTMLDialogElement | null>(null);
+const bodyDialog = createBodyDialogHold();
 const inputRef = ref<HTMLInputElement | null>(null);
 const value = ref('');
 
@@ -32,7 +34,7 @@ watch(
     const el = dlgRef.value;
     if (!el) return;
     if (open) {
-      document.body.classList.add('dialog');
+      bodyDialog.take();
       try {
         if (!el.open) el.showModal();
       } catch (err) {
@@ -43,13 +45,13 @@ watch(
       inputRef.value?.select();
     } else {
       if (el.open) el.close();
-      document.body.classList.remove('dialog');
+      bodyDialog.drop();
     }
   },
 );
 
 onUnmounted(() => {
-  document.body.classList.remove('dialog');
+  bodyDialog.drop();
   try {
     dlgRef.value?.close();
   } catch {

@@ -2,7 +2,7 @@
 
 export const EDITOR_DRAFT_PREFIX = 'wd_edraft:v1:';
 /** Skip persisting huge buffers (still editable in memory). */
-export const EDITOR_DRAFT_MAX_CHARS = 1.5 * 1024 * 1024;
+export const EDITOR_DRAFT_MAX_CHARS = 8 * 1024 * 1024;
 export const EDITOR_DRAFT_DEBOUNCE_MS = 900;
 
 export interface EditorDraft {

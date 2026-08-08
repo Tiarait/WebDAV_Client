@@ -5,6 +5,17 @@ export type PlatformKind = 'web' | 'desktop' | 'cli-hosted';
 /** Same-origin WebDAV reverse-proxy prefix (CLI / BFF). */
 export const DAV_PROXY_PREFIX = '/api/dav';
 
+/** Same-origin proxy for external DAV on WebDAV FS (Ktor `/webdav-proxy/`). */
+export const DAV_WEBDAVFS_PROXY_PREFIX = '/webdav-proxy';
+
+/**
+ * How the browser reaches remote WebDAV:
+ * - `none` — direct `fetch` (CORS must allow)
+ * - `api-dav` — CLI/BFF `/api/dav`
+ * - `webdav-fs` — APK/host `/webdav-proxy` (builtin stays direct)
+ */
+export type DavProxyKind = 'none' | 'api-dav' | 'webdav-fs';
+
 /**
  * Runtime config shared by web / desktop / sidecar.
  * Asset URLs use the host bundler `base` (Vite) — never hardcode `/~assets~/`.
@@ -16,12 +27,22 @@ export const DEFAULT_APP_NAME = 'WebDAV Client';
 export const DEFAULT_AUTHOR_LABEL = 'TiarApps';
 export const DEFAULT_AUTHOR_URL = 'https://tiarait.github.io/';
 export const DEFAULT_FEEDBACK_EMAIL = 'tiar.develop@gmail.com';
+/** Public source repository for the client. */
+export const DEFAULT_REPO_URL = 'https://github.com/Tiarait/WebDAV_Client';
 
 export interface AppConfig {
   /** Absolute or same-origin WebDAV root. Empty → user picks in Connect. */
   davBaseUrl?: string;
-  /** When true, browser traffic goes through `/api/dav` proxy (CORS bypass). */
+  /**
+   * When true, browser traffic goes through `/api/dav` proxy (CORS bypass).
+   * Prefer `davProxyKind`; if unset, `useDavProxy: true` maps to `api-dav`.
+   */
   useDavProxy?: boolean;
+  /**
+   * Proxy mode. WebDAV FS APK embed uses `webdav-fs` so external servers go
+   * through `/webdav-proxy/` while the builtin server stays same-origin direct.
+   */
+  davProxyKind?: DavProxyKind;
   /** Public path prefix for the SPA (Vite `base`), e.g. `/` or `/ui/`. */
   uiBase?: string;
   /** Window / document title */
@@ -31,6 +52,8 @@ export interface AppConfig {
   authorLabel?: string;
   authorUrl?: string;
   feedbackEmail?: string;
+  /** GitHub (or other) source repo URL shown in About. */
+  repoUrl?: string;
   /** If true and davBaseUrl is set, connect on launch (CLI --url). */
   autoConnect?: boolean;
   /** Prefill username for builtin / davBaseUrl server. */
@@ -46,6 +69,26 @@ export interface AppConfig {
   builtinLocked?: boolean;
 }
 
+/** Resolve proxy mode from `davProxyKind` / legacy `useDavProxy`. */
+export function resolveDavProxyKind(
+  config: Pick<AppConfig, 'davProxyKind' | 'useDavProxy'>,
+): DavProxyKind {
+  if (config.davProxyKind) return config.davProxyKind;
+  if (config.useDavProxy) return 'api-dav';
+  return 'none';
+}
+
+/**
+ * Extra (non-builtin) servers need a reverse proxy on locked embed hosts.
+ * Desktop / plain web (`builtinLocked` off) can still connect directly.
+ */
+export function canAddExtraServers(
+  config: Pick<AppConfig, 'builtinLocked' | 'davProxyKind' | 'useDavProxy'>,
+): boolean {
+  if (config.builtinLocked && resolveDavProxyKind(config) === 'none') return false;
+  return true;
+}
+
 export interface SecureStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
@@ -57,6 +100,23 @@ export interface LocalFs {
   pickFolder(): Promise<string | null>;
   readDir(path: string): Promise<string[]>;
   // Expanded later for sync
+}
+
+/** Result of streaming a remote URL to a local file (web FS Access / desktop). */
+export interface DownloadToFileResult {
+  /** Finished writing the full payload. */
+  ok: boolean;
+  /** User dismissed the save picker / dialog. */
+  canceled?: boolean;
+  /** Bytes committed on disk after this attempt (includes prior resume offset). */
+  bytesWritten: number;
+  /** Full object size when known (Content-Length / Content-Range). */
+  totalBytes?: number | null;
+  /** Desktop: absolute path for a later Range resume. */
+  path?: string;
+  /** Web FS Access: keep for append resume (same session). */
+  fileHandle?: FileSystemFileHandle;
+  error?: string;
 }
 
 export interface AppShell {
@@ -74,14 +134,40 @@ export interface AppShell {
   saveLocalFile(fileName: string, data: Blob | ArrayBuffer | Uint8Array): Promise<boolean>;
   /**
    * Desktop only: Save dialog + stream HTTP GET straight to disk (no JS buffer).
-   * `false` if the user cancelled. Undefined on web.
+   * Pass `resumePath` + `resumeFrom` to append via HTTP Range (no new dialog).
+   * `canceled: true` if the user dismissed the save dialog.
    */
   downloadUrlToFile?(options: {
     url: string;
     headers: Record<string, string>;
     fileName: string;
     onProgress?: (pct: number) => void;
-  }): Promise<boolean>;
+    signal?: AbortSignal;
+    /** Absolute path from a previous attempt (skip Save dialog). */
+    resumePath?: string;
+    /** Bytes already on disk → `Range: bytes={n}-`. */
+    resumeFrom?: number;
+    /** Skip Save dialog — write under OS temp (Open with default app). */
+    toTemp?: boolean;
+    /** After a successful write, open with the OS default handler. */
+    openAfter?: boolean;
+  }): Promise<DownloadToFileResult>;
+  /**
+   * Web: stream GET to a user-picked file (File System Access) when available;
+   * otherwise hand off to the browser download manager (same-origin / cookie auth).
+   * Pass `fileHandle` + `resumeFrom` to append via HTTP Range (no new picker).
+   */
+  streamDownloadToFile?(options: {
+    url: string;
+    headers: Record<string, string>;
+    fileName: string;
+    signal?: AbortSignal;
+    onProgress?: (pct: number) => void;
+    /** Handle from a previous attempt (skip save picker). */
+    fileHandle?: FileSystemFileHandle;
+    /** Bytes already on disk → `Range: bytes={n}-`. */
+    resumeFrom?: number;
+  }): Promise<DownloadToFileResult>;
   /**
    * Build a URL the webview can load for in-app preview.
    * Web: blob URL (caller should revoke). Desktop: temp file + asset protocol
@@ -130,6 +216,11 @@ export interface AppShell {
     paths: string[],
   ): Promise<{ path: string; name: string; relativePath: string; size: number }[]>;
   /**
+   * Desktop only: native open dialog (rfd) instead of HTML `<input type=file>`.
+   * Returns absolute filesystem paths (empty if cancelled).
+   */
+  pickUploadPaths?(options?: { directory?: boolean }): Promise<string[]>;
+  /**
    * Desktop only: subscribe to native OS file drag-drop (Tauri paths).
    * Returns an unsubscribe function.
    */
@@ -151,8 +242,27 @@ export interface Platform {
   localFs?: LocalFs;
   /** Build absolute DAV URL / proxy URL for a path. */
   resolveDavUrl(targetBase: string, path?: string): string;
+  /**
+   * Rewrite an absolute DAV URL (+ headers) for a browser XHR/fetch that must
+   * hit same-origin proxy when configured (`/webdav-proxy`, `/api/dav`).
+   */
+  adaptBrowserDavRequest?(
+    absoluteUrl: string,
+    headers: Record<string, string>,
+  ): { url: string; headers: Record<string, string> };
   createAuthHeader(auth: DavAuth): string;
   /** Connect form / session — set remote DAV root for proxy transport. */
   setDavBaseUrl?(url: string): void;
   getDavBaseUrl?(): string;
+  /**
+   * WebDAV FS `/webdav-proxy` cookie sync for media / cookie-auth paths.
+   * Pass `null` to clear. No-op when not using `davProxyKind: 'webdav-fs'`.
+   */
+  syncProxyAuth?(
+    session: {
+      baseUrl: string;
+      username?: string;
+      password?: string;
+    } | null,
+  ): void;
 }

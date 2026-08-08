@@ -22,6 +22,10 @@ import {
   writeSecondaryServerId,
 } from './dualPaneStorage.js';
 import { useTagBrowsePanes, type TagBrowsePanes } from './useTagBrowsePanes.js';
+import { canFolderArchive } from '../../dav/folderArchiveState.js';
+import { refreshFolderArchiveCapability } from '../../dav/folderArchiveSync.js';
+import { refreshServerImageThumbsCapability } from '../../dav/serverThumbsState.js';
+import { refreshServerSyncCapability } from '../../dav/serverSyncState.js';
 
 export interface DualPaneDeps {
   dualPane: ComputedRef<boolean>;
@@ -127,9 +131,12 @@ export function useDualPane(deps: DualPaneDeps) {
     tagBrowseShowingA.value ? tagBrowse.title.value : archiveCurrentPath.value,
   );
 
-  const selectionHasFiles = computed(() =>
-    selection.selectedItems(listingItems.value).some((i) => !i.isDir),
-  );
+  const selectionHasFiles = computed(() => {
+    const zip = canFolderArchive(servers.activeId.value);
+    return selection
+      .selectedItems(listingItems.value)
+      .some((i) => !i.isDir || (i.isDir && zip));
+  });
 
   const secondaryListingItems = computed(() => {
     if (tagBrowseMirrored.value) {
@@ -157,9 +164,12 @@ export function useDualPane(deps: DualPaneDeps) {
     tagBrowseMirrored.value ? tagBrowse.loading.value : secondary.busy.value,
   );
 
-  const secondarySelectionHasFiles = computed(() =>
-    secondarySelection.selectedItems(secondaryListingItems.value).some((i) => !i.isDir),
-  );
+  const secondarySelectionHasFiles = computed(() => {
+    const zip = canFolderArchive(secondaryServerId.value);
+    return secondarySelection
+      .selectedItems(secondaryListingItems.value)
+      .some((i) => !i.isDir || (i.isDir && zip));
+  });
 
   watch(
     () =>
@@ -201,6 +211,14 @@ export function useDualPane(deps: DualPaneDeps) {
           secondary.reset();
           return;
         }
+        void refreshFolderArchiveCapability({
+          serverId: id,
+          client: secondaryClient.value,
+          kindPref: 'auto',
+          persist: (adapter) => servers.patch(id, { folderArchive: adapter }),
+        });
+        void refreshServerImageThumbsCapability({ client: secondaryClient.value });
+        void refreshServerSyncCapability({ client: secondaryClient.value });
         // Keep the right pane where it was. Only seed from the left when the
         // secondary server was just initialized (no saved id) — never follow
         // left-pane server/path switches unless path sync is on (separate watch).
@@ -226,6 +244,14 @@ export function useDualPane(deps: DualPaneDeps) {
       toast.error(t('Source server is unavailable.'));
       return;
     }
+    void refreshFolderArchiveCapability({
+      serverId: id,
+      client: secondaryClient.value,
+      kindPref: 'auto',
+      persist: (adapter) => servers.patch(id, { folderArchive: adapter }),
+    });
+    void refreshServerImageThumbsCapability({ client: secondaryClient.value });
+    void refreshServerSyncCapability({ client: secondaryClient.value });
     await secondary.openPath(path);
   }
 

@@ -101,6 +101,11 @@ export function setLocale(lang: Locale) {
   applyDom(lang);
 }
 
+/** Current UI language code (for date/number formatting). */
+export function getLocale(): Locale {
+  return locale.value;
+}
+
 export function useI18n() {
   return {
     locale: computed(() => locale.value),

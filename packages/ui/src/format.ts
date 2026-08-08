@@ -1,16 +1,39 @@
 import { formatBytes } from '@webdav-client/core';
 import { folderIconId } from './format/folderIcons.js';
-import { t } from './i18n/index.js';
+import {
+  formatAbsoluteDateTime,
+  formatAbsoluteTime,
+  usesRelativeDates,
+} from './format/dateTimePrefs.js';
+import { t, getLocale } from './i18n/index.js';
 
 export { formatBytes, folderIconId };
 export { fileTypeIconId, fileTypeKind, fileExtLower } from './format/fileTypeIcon.js';
+export {
+  type DateFormatPref,
+  type TimeFormatPref,
+  type DateTimeFormatPrefs,
+  dateTimeFormatRev,
+  previewDateTimeFormat,
+  isDateFormatPref,
+  isTimeFormatPref,
+  normalizeDateTimeFormatPrefs,
+  applyDateTimeFormatPrefs,
+} from './format/dateTimePrefs.js';
 
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/**
+ * Listing cards: relative (“2 hours ago”) when enabled, else absolute.
+ * Sheets / health always use {@link formatDateTime}.
+ */
 export function formatRelativeDate(date: Date | null): string {
   if (!date || Number.isNaN(+date)) return '';
+  if (!usesRelativeDates()) return formatDateTime(date);
+
+  const loc = getLocale();
   const now = new Date();
   const hours = (+now - +date) / 3600 / 1000;
   if (
@@ -22,17 +45,14 @@ export function formatRelativeDate(date: Date | null): string {
     return t('%d hours ago', Math.round(hours));
   }
   if (hours <= 24) {
-    return t(
-      'Yesterday, %s',
-      date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    );
+    return t('Yesterday, %s', formatAbsoluteTime(date, loc));
   }
-  return date.toLocaleString();
+  return formatDateTime(date);
 }
 
 export function formatDateTime(date: Date | null): string {
   if (!date || Number.isNaN(+date)) return '';
-  return date.toLocaleString();
+  return formatAbsoluteDateTime(date, getLocale());
 }
 
 export function fileExtLabel(name: string): string {
@@ -49,7 +69,7 @@ export function itemMetaLine(item: {
   modified: Date | null;
 }): string {
   const sizePart = item.isDir
-    ? item.size != null
+    ? item.size != null && item.size > 0
       ? formatBytes(item.size)
       : item.childCount != null
         ? String(item.childCount)

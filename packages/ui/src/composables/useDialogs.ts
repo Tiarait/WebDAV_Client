@@ -49,14 +49,12 @@ export function useDialogs() {
         danger: opts.danger,
       };
       confirmOpen.value = true;
-      document.body.classList.add('dialog');
     });
   }
 
   function answerConfirm(ok: boolean) {
     confirmOpen.value = false;
     confirmReq.value = null;
-    document.body.classList.remove('dialog');
     const r = confirmResolve;
     confirmResolve = null;
     r?.(ok);
@@ -68,14 +66,12 @@ export function useDialogs() {
       promptResolve = resolve;
       promptReq.value = opts;
       promptOpen.value = true;
-      document.body.classList.add('dialog');
     });
   }
 
   function answerPrompt(value: string | null) {
     promptOpen.value = false;
     promptReq.value = null;
-    document.body.classList.remove('dialog');
     const r = promptResolve;
     promptResolve = null;
     r?.(value);
@@ -101,14 +97,12 @@ export function useDialogs() {
         actions,
       };
       actionOpen.value = true;
-      document.body.classList.add('dialog');
     });
   }
 
   function answerAction(id: string | null) {
     actionOpen.value = false;
     actionReq.value = null;
-    document.body.classList.remove('dialog');
     const r = actionResolve;
     actionResolve = null;
     r?.(id);

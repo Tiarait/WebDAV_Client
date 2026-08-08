@@ -29,6 +29,9 @@ const FLOAT_GAP_Y = 4;
  *
  * Floating row is reparented to `document.body` so `position: fixed` is
  * viewport-relative (sidebar uses `transform`, which otherwise breaks fixed).
+ * Move / up / cancel listen on `window` because after reparent the handle is
+ * no longer under the list — list-only listeners would leave the ghost stuck
+ * when releasing outside the sidebar.
  */
 export function usePointerReorder(opts: PointerReorderOptions) {
   let cleanup: (() => void) | null = null;
@@ -49,6 +52,7 @@ export function usePointerReorder(opts: PointerReorderOptions) {
     let rowWidth = 0;
     let restoreParent: Node | null = null;
     let restoreNext: ChildNode | null = null;
+    let windowListening = false;
 
     const rows = () =>
       [...list.querySelectorAll<HTMLElement>(opts.rowSelector)];
@@ -59,7 +63,16 @@ export function usePointerReorder(opts: PointerReorderOptions) {
       dragEl.style.top = `${clientY + FLOAT_GAP_Y}px`;
     };
 
+    const stopWindowListeners = () => {
+      if (!windowListening) return;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      windowListening = false;
+    };
+
     const clearDrag = () => {
+      stopWindowListeners();
       if (dragEl && restoreParent) {
         restoreParent.insertBefore(dragEl, restoreNext);
       }
@@ -96,25 +109,6 @@ export function usePointerReorder(opts: PointerReorderOptions) {
       if (!inserted) list.appendChild(placeholder);
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      const handle = target?.closest?.(opts.handleSelector) as HTMLElement | null;
-      if (!handle || !list.contains(handle) || e.button !== 0) return;
-      const row = handle.closest(opts.rowSelector) as HTMLElement | null;
-      if (!row || !list.contains(row)) return;
-      const id = row.getAttribute(opts.idAttr);
-      if (!id) return;
-      e.preventDefault();
-      e.stopPropagation();
-      dragId = id;
-      dragEl = row;
-      const rect = row.getBoundingClientRect();
-      startY = e.clientY;
-      rowWidth = rect.width;
-      pointerId = e.pointerId;
-      handle.setPointerCapture?.(pointerId);
-    };
-
     const onPointerMove = (e: PointerEvent) => {
       if (pointerId !== e.pointerId || !dragEl || !dragId) return;
       const dy = Math.abs(e.clientY - startY);
@@ -140,7 +134,11 @@ export function usePointerReorder(opts: PointerReorderOptions) {
     const finishDrag = (e: PointerEvent) => {
       if (pointerId !== e.pointerId || !dragEl || !dragId) return;
       const handle = dragEl.querySelector(opts.handleSelector) as HTMLElement | null;
-      handle?.releasePointerCapture?.(pointerId);
+      try {
+        handle?.releasePointerCapture?.(pointerId);
+      } catch {
+        /* already released */
+      }
 
       if (placeholder) {
         // Put the row back into the list where the placeholder sits.
@@ -162,17 +160,42 @@ export function usePointerReorder(opts: PointerReorderOptions) {
       clearDrag();
     };
 
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      const handle = target?.closest?.(opts.handleSelector) as HTMLElement | null;
+      if (!handle || !list.contains(handle) || e.button !== 0) return;
+      const row = handle.closest(opts.rowSelector) as HTMLElement | null;
+      if (!row || !list.contains(row)) return;
+      const id = row.getAttribute(opts.idAttr);
+      if (!id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragId = id;
+      dragEl = row;
+      const rect = row.getBoundingClientRect();
+      startY = e.clientY;
+      rowWidth = rect.width;
+      pointerId = e.pointerId;
+      try {
+        handle.setPointerCapture?.(pointerId);
+      } catch {
+        /* ignore */
+      }
+      // Window listeners: after the row is reparented to `body`, list-targeted
+      // pointerup never fires when releasing outside the sidebar.
+      if (!windowListening) {
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', finishDrag);
+        window.addEventListener('pointercancel', finishDrag);
+        windowListening = true;
+      }
+    };
+
     list.addEventListener('pointerdown', onPointerDown);
-    list.addEventListener('pointermove', onPointerMove);
-    list.addEventListener('pointerup', finishDrag);
-    list.addEventListener('pointercancel', finishDrag);
 
     cleanup = () => {
       clearDrag();
       list.removeEventListener('pointerdown', onPointerDown);
-      list.removeEventListener('pointermove', onPointerMove);
-      list.removeEventListener('pointerup', finishDrag);
-      list.removeEventListener('pointercancel', finishDrag);
     };
   }
 

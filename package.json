@@ -1,6 +1,7 @@
 {
   "name": "webdav-client",
   "private": true,
+  "description": "WebDAV Client application monorepo (web, desktop, CLI). Not published as an npm library — packages are workspace-internal only.",
   "type": "module",
   "workspaces": [
     "packages/*",
@@ -16,6 +17,8 @@
     "build:desktop:windows": "node scripts/build-desktop.mjs --os windows",
     "build:desktop:linux": "node scripts/build-desktop.mjs --os linux",
     "build:embed": "npm run build -w @webdav-client/core && npm run build -w @webdav-client/platform-api && npm run build -w @webdav-client/proxy && npm run build -w @webdav-client/platform-web && npm run build -w @webdav-client/ui && npm run build:embed -w @webdav-client/web",
+    "build:embed-assets": "node scripts/build-embed-assets.mjs",
+    "copy:embed-assets": "node scripts/build-embed-assets.mjs copy",
     "build": "npm run build -w @webdav-client/core && npm run build -w @webdav-client/platform-api && npm run build -w @webdav-client/proxy && npm run build -w @webdav-client/platform-web && npm run build -w @webdav-client/ui && npm run build -w @webdav-client/web && npm run build -w @webdav-client/cli",
     "smoke:dav": "node scripts/smoke-dav.mjs && node scripts/smoke-parse.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",

@@ -5,7 +5,8 @@ use keyring::Entry;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_util::io::ReaderStream;
@@ -22,6 +23,45 @@ struct PutSession {
 
 static PUT_SESSIONS: LazyLock<Mutex<HashMap<String, PutSession>>> =
   LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Cooperative cancel for long native transfers (download / path upload).
+static TRANSFER_CANCEL: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+  LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn register_transfer_cancel(id: &str) -> Arc<AtomicBool> {
+  let flag = Arc::new(AtomicBool::new(false));
+  if let Ok(mut map) = TRANSFER_CANCEL.lock() {
+    map.insert(id.to_string(), flag.clone());
+  }
+  flag
+}
+
+fn unregister_transfer_cancel(id: &str) {
+  if let Ok(mut map) = TRANSFER_CANCEL.lock() {
+    map.remove(id);
+  }
+}
+
+struct TransferCancelGuard(String);
+
+impl Drop for TransferCancelGuard {
+  fn drop(&mut self) {
+    unregister_transfer_cancel(&self.0);
+  }
+}
+
+#[tauri::command]
+fn cancel_native_transfer(id: String) -> Result<(), String> {
+  if id.is_empty() {
+    return Ok(());
+  }
+  if let Ok(map) = TRANSFER_CANCEL.lock() {
+    if let Some(flag) = map.get(&id) {
+      flag.store(true, Ordering::SeqCst);
+    }
+  }
+  Ok(())
+}
 
 #[tauri::command]
 fn secret_get(key: String) -> Result<Option<String>, String> {
@@ -209,6 +249,24 @@ fn walk_dir(dir: &Path, prefix: &str, out: &mut Vec<DroppedUploadFile>) -> Resul
   Ok(())
 }
 
+/// Native open dialog (rfd) — files or folders for upload.
+#[tauri::command]
+async fn pick_upload_paths(directory: bool) -> Result<Vec<String>, String> {
+  let dialog = rfd::AsyncFileDialog::new();
+  let handles = if directory {
+    dialog.pick_folders().await
+  } else {
+    dialog.pick_files().await
+  };
+  Ok(
+    handles
+      .unwrap_or_default()
+      .into_iter()
+      .map(|h| h.path().to_string_lossy().into_owned())
+      .collect(),
+  )
+}
+
 /// Expand OS-drop paths (files + folders) into a flat upload list with relative paths.
 #[tauri::command]
 fn expand_upload_paths(paths: Vec<String>) -> Result<Vec<DroppedUploadFile>, String> {
@@ -349,6 +407,7 @@ async fn cancel_put_stream(id: String) -> Result<(), String> {
 
 /// Stream a local file path as HTTP PUT — full disk speed, no JS re-read.
 /// Optional `progress_event` receives 0–100 while bytes are read from disk / sent.
+/// Pass `cancel_id` + `cancel_native_transfer` to abort mid-upload.
 #[tauri::command]
 async fn upload_path_put(
   app: tauri::AppHandle,
@@ -357,6 +416,7 @@ async fn upload_path_put(
   headers: HashMap<String, String>,
   content_type: String,
   progress_event: Option<String>,
+  cancel_id: Option<String>,
 ) -> Result<(), String> {
   use futures_util::StreamExt;
   use tauri::Emitter;
@@ -365,6 +425,14 @@ async fn upload_path_put(
   if !path.is_file() {
     return Err("not a file".into());
   }
+  let cancel_id = cancel_id
+    .filter(|s| !s.is_empty())
+    .or_else(|| progress_event.clone().filter(|s| !s.is_empty()));
+  let cancel_flag = cancel_id
+    .as_ref()
+    .map(|id| register_transfer_cancel(id));
+  let _cancel_guard = cancel_id.map(TransferCancelGuard);
+
   let file = tokio::fs::File::open(&path)
     .await
     .map_err(|e| e.to_string())?;
@@ -375,10 +443,17 @@ async fn upload_path_put(
   let pump = tauri::async_runtime::spawn({
     let app = app.clone();
     let progress_event = progress_event.clone();
+    let cancel_flag = cancel_flag.clone();
     async move {
       let mut sent: u64 = 0;
       let mut last_pct: u32 = 0;
       while let Some(next) = reader.next().await {
+        if cancel_flag
+          .as_ref()
+          .is_some_and(|f| f.load(Ordering::SeqCst))
+        {
+          break;
+        }
         match next {
           Ok(chunk) => {
             sent = sent.saturating_add(chunk.len() as u64);
@@ -407,8 +482,26 @@ async fn upload_path_put(
 
   let client = http_client()?;
   let req = apply_put_headers(client.put(&url), &headers, &content_type, Some(len));
-  let response = req.body(body).send().await.map_err(|e| e.to_string())?;
+  let response = match req.body(body).send().await {
+    Ok(r) => r,
+    Err(e) => {
+      let _ = pump.await;
+      if cancel_flag
+        .as_ref()
+        .is_some_and(|f| f.load(Ordering::SeqCst))
+      {
+        return Err("canceled".into());
+      }
+      return Err(e.to_string());
+    }
+  };
   let _ = pump.await;
+  if cancel_flag
+    .as_ref()
+    .is_some_and(|f| f.load(Ordering::SeqCst))
+  {
+    return Err("canceled".into());
+  }
   let status = response.status();
   if status.is_success() {
     if let Some(ref ev) = progress_event {
@@ -447,7 +540,38 @@ async fn save_bytes_as_file(file_name: String, contents: Vec<u8>) -> Result<bool
   Ok(true)
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadFileResult {
+  ok: bool,
+  canceled: bool,
+  path: Option<String>,
+  bytes_written: u64,
+  total_bytes: Option<u64>,
+  error: Option<String>,
+}
+
+/// Remove a partial download left after cancel (no leftover incomplete files).
+async fn discard_canceled_download(path: &Path) {
+  let _ = tokio::fs::remove_file(path).await;
+}
+
+fn canceled_download_result() -> DownloadFileResult {
+  DownloadFileResult {
+    ok: false,
+    canceled: true,
+    path: None,
+    bytes_written: 0,
+    total_bytes: None,
+    error: None,
+  }
+}
+
 /// Save dialog + stream HTTP GET straight to disk (no giant JS/IPC buffer).
+/// Pass `resume_path` + `resume_from` to append via HTTP Range (skips the dialog).
+/// Pass `to_temp` to write under OS temp (skips Save dialog) — “Open with default app”.
+/// Pass `open_after` to open the finished file with the OS default handler.
+/// Pass `cancel_id` + `cancel_native_transfer` to abort mid-download.
 #[tauri::command]
 async fn download_url_to_file(
   app: tauri::AppHandle,
@@ -455,59 +579,239 @@ async fn download_url_to_file(
   headers: HashMap<String, String>,
   file_name: String,
   progress_event: String,
-) -> Result<bool, String> {
+  resume_path: Option<String>,
+  resume_from: Option<u64>,
+  cancel_id: Option<String>,
+  to_temp: Option<bool>,
+  open_after: Option<bool>,
+) -> Result<DownloadFileResult, String> {
   use futures_util::StreamExt;
+  use std::io::SeekFrom;
   use tauri::Emitter;
-  use tokio::io::AsyncWriteExt;
+  use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 
-  let safe = sanitize_file_name(&file_name);
-  let picked = rfd::AsyncFileDialog::new()
-    .set_file_name(&safe)
-    .save_file()
-    .await;
-  let Some(handle) = picked else {
-    return Ok(false);
+  let to_temp = to_temp.unwrap_or(false);
+  let open_after = open_after.unwrap_or(false);
+
+  let cancel_id = cancel_id
+    .filter(|s| !s.is_empty())
+    .unwrap_or_else(|| progress_event.clone());
+  let cancel_flag = register_transfer_cancel(&cancel_id);
+  let _cancel_guard = TransferCancelGuard(cancel_id);
+
+  let mut resume_from = resume_from.unwrap_or(0);
+  let path = if to_temp {
+    resume_from = 0;
+    let dir = open_temp_dir()?;
+    let safe = sanitize_file_name(&file_name);
+    unique_temp_path(&dir, &safe)
+  } else if let Some(existing) = resume_path.filter(|p| !p.is_empty()) {
+    PathBuf::from(existing)
+  } else {
+    resume_from = 0;
+    let safe = sanitize_file_name(&file_name);
+    let picked = rfd::AsyncFileDialog::new()
+      .set_file_name(&safe)
+      .save_file()
+      .await;
+    let Some(handle) = picked else {
+      return Ok(DownloadFileResult {
+        ok: false,
+        canceled: true,
+        path: None,
+        bytes_written: 0,
+        total_bytes: None,
+        error: None,
+      });
+    };
+    handle.path().to_path_buf()
   };
-  let path = handle.path().to_path_buf();
+  let path_str = path.to_string_lossy().to_string();
+
+  if cancel_flag.load(Ordering::SeqCst) {
+    // Resume cancel: discard incomplete file. Fresh pick: nothing written yet.
+    discard_canceled_download(&path).await;
+    return Ok(canceled_download_result());
+  }
 
   let client = http_client()?;
   let mut req = client.get(&url);
   for (key, value) in &headers {
+    // Caller may already set Range; we override when resuming.
+    if key.eq_ignore_ascii_case("range") {
+      continue;
+    }
     req = req.header(key, value);
   }
-  let response = req.send().await.map_err(|e| e.to_string())?;
-  let status = response.status();
-  if !status.is_success() {
-    let body = response.text().await.unwrap_or_default();
-    return Err(http_status_err(status, body));
+  if resume_from > 0 {
+    req = req.header("Range", format!("bytes={}-", resume_from));
   }
 
-  let total = response.content_length().unwrap_or(0);
+  let response = match req.send().await {
+    Ok(r) => r,
+    Err(e) => {
+      let canceled = cancel_flag.load(Ordering::SeqCst);
+      if canceled {
+        discard_canceled_download(&path).await;
+        return Ok(canceled_download_result());
+      }
+      return Ok(DownloadFileResult {
+        ok: false,
+        canceled: false,
+        path: Some(path_str),
+        bytes_written: resume_from,
+        total_bytes: None,
+        error: Some(e.to_string()),
+      });
+    }
+  };
+  let status = response.status();
+
+  // Server ignored Range → rewrite from scratch.
+  let mut restart = false;
+  if resume_from > 0 && status.as_u16() == 200 {
+    restart = true;
+    resume_from = 0;
+  }
+  if resume_from > 0 && status.as_u16() == 416 {
+    if open_after {
+      tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())?;
+    }
+    return Ok(DownloadFileResult {
+      ok: true,
+      canceled: false,
+      path: Some(path_str),
+      bytes_written: resume_from,
+      total_bytes: Some(resume_from),
+      error: None,
+    });
+  }
+  if !status.is_success() && status.as_u16() != 206 {
+    let body = response.text().await.unwrap_or_default();
+    return Ok(DownloadFileResult {
+      ok: false,
+      canceled: false,
+      path: Some(path_str),
+      bytes_written: resume_from,
+      total_bytes: None,
+      error: Some(http_status_err(status, body)),
+    });
+  }
+
+  let mut total_bytes: Option<u64> = None;
+  if let Some(cr) = response
+    .headers()
+    .get(tauri_plugin_http::reqwest::header::CONTENT_RANGE)
+  {
+    if let Ok(s) = cr.to_str() {
+      if let Some(rest) = s.rsplit('/').next() {
+        if rest != "*" {
+          if let Ok(n) = rest.trim().parse::<u64>() {
+            total_bytes = Some(n);
+          }
+        }
+      }
+    }
+  }
+  let content_len = response.content_length().unwrap_or(0);
+  if total_bytes.is_none() && content_len > 0 {
+    total_bytes = Some(if restart || resume_from == 0 {
+      content_len
+    } else {
+      resume_from.saturating_add(content_len)
+    });
+  }
+
   let mut stream = response.bytes_stream();
-  let mut file = tokio::fs::File::create(&path)
-    .await
-    .map_err(|e| e.to_string())?;
-  let mut received: u64 = 0;
+  let mut file = if resume_from > 0 && !restart {
+    let mut f = tokio::fs::OpenOptions::new()
+      .write(true)
+      .create(true)
+      .open(&path)
+      .await
+      .map_err(|e| e.to_string())?;
+    f.seek(SeekFrom::Start(resume_from))
+      .await
+      .map_err(|e| e.to_string())?;
+    f
+  } else {
+    tokio::fs::File::create(&path)
+      .await
+      .map_err(|e| e.to_string())?
+  };
+
+  let mut received: u64 = resume_from;
   let mut last_pct: u32 = 0;
   while let Some(chunk) = stream.next().await {
-    let chunk = chunk.map_err(|e| e.to_string())?;
-    file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+    if cancel_flag.load(Ordering::SeqCst) {
+      let _ = file.flush().await;
+      drop(file);
+      discard_canceled_download(&path).await;
+      return Ok(canceled_download_result());
+    }
+    let chunk = match chunk {
+      Ok(c) => c,
+      Err(e) => {
+        let _ = file.flush().await;
+        let canceled = cancel_flag.load(Ordering::SeqCst);
+        if canceled {
+          drop(file);
+          discard_canceled_download(&path).await;
+          return Ok(canceled_download_result());
+        }
+        return Ok(DownloadFileResult {
+          ok: false,
+          canceled: false,
+          path: Some(path_str),
+          bytes_written: received,
+          total_bytes,
+          error: Some(e.to_string()),
+        });
+      }
+    };
+    if let Err(e) = file.write_all(&chunk).await {
+      let _ = file.flush().await;
+      return Ok(DownloadFileResult {
+        ok: false,
+        canceled: false,
+        path: Some(path_str),
+        bytes_written: received,
+        total_bytes,
+        error: Some(e.to_string()),
+      });
+    }
     received += chunk.len() as u64;
-    if total > 0 {
+    if let Some(total) = total_bytes.filter(|t| *t > 0) {
       let pct = ((received.saturating_mul(100)) / total).min(99) as u32;
       if pct != last_pct {
         last_pct = pct;
         let _ = app.emit(&progress_event, pct);
       }
-    } else if received > 0 && last_pct < 50 {
-      // Unknown size — nudge the UI once so it doesn't look stuck.
+    } else if received > resume_from && last_pct < 50 {
       last_pct = 50;
       let _ = app.emit(&progress_event, 50u32);
     }
   }
+  if cancel_flag.load(Ordering::SeqCst) {
+    let _ = file.flush().await;
+    drop(file);
+    discard_canceled_download(&path).await;
+    return Ok(canceled_download_result());
+  }
   file.flush().await.map_err(|e| e.to_string())?;
+  drop(file);
   let _ = app.emit(&progress_event, 100u32);
-  Ok(true)
+  if open_after {
+    tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())?;
+  }
+  Ok(DownloadFileResult {
+    ok: true,
+    canceled: false,
+    path: Some(path_str),
+    bytes_written: received,
+    total_bytes: total_bytes.or(Some(received)),
+    error: None,
+  })
 }
 
 #[derive(serde::Deserialize)]
@@ -585,11 +889,13 @@ pub fn run() {
       secret_set,
       secret_delete,
       write_temp_file,
+      pick_upload_paths,
       expand_upload_paths,
       start_put_stream,
       write_put_stream_chunk,
       finish_put_stream,
       cancel_put_stream,
+      cancel_native_transfer,
       upload_path_put,
       open_bytes_as_file,
       save_bytes_as_file,

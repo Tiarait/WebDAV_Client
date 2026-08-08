@@ -1027,9 +1027,16 @@ input[name=rename], input[name=paste_name] {
   overflow: auto;
   display: flex;
   justify-content: center;
-  align-items: center;
+  align-items: stretch;
   box-sizing: border-box;
-  padding: 28px 16px 36px;
+  padding: 0;
+  position: relative;
+}
+
+.connect-slot > .connect-stage-welcome {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 100%;
 }
 
 .connect-slot[hidden] {
@@ -1045,6 +1052,44 @@ input[name=rename], input[name=paste_name] {
   width: min(480px, 100%);
   gap: 14px;
   box-sizing: border-box;
+  padding: 28px 16px 36px;
+  margin: auto;
+}
+
+/* Full-bleed welcome hub (not a dialog card) */
+.connect-stage-welcome {
+  width: 100%;
+  max-width: none;
+  min-height: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.connect-stage-welcome > .welcome-hub {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Keep credit in flow so it never clips under the viewport edge */
+.connect-stage-welcome > .wd-brand-credit--stage {
+  position: static;
+  flex: 0 0 auto;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  color: color-mix(in srgb, var(--fg-color) 48%, transparent);
+}
+
+.connect-stage-welcome > .wd-brand-credit--stage .wd-brand-credit-link,
+.connect-stage-welcome > .wd-brand-credit--stage .wd-brand-credit-stage-line {
+  color: inherit;
 }
 
 .connect-stage > .connect-dialog-card {
@@ -1061,6 +1106,425 @@ input[name=rename], input[name=paste_name] {
   margin-top: 0;
 }
 
+/* —— Welcome hub (centered onboarding) —— */
+.welcome-hub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: clamp(20px, 3.5vh, 40px) 24px 20px;
+  color: var(--fg-color);
+  background: var(--bg-color);
+  text-align: center;
+}
+
+.welcome-hub-inner {
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 2.4vh, 26px);
+}
+
+.welcome-hub-hero,
+.welcome-hub-copy,
+.welcome-hub-features,
+.welcome-hub-servers,
+.welcome-hub-cta {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.welcome-hub.is-entered .welcome-hub-hero {
+  opacity: 1;
+  transform: none;
+  transition-delay: 40ms;
+}
+
+.welcome-hub.is-entered .welcome-hub-copy {
+  opacity: 1;
+  transform: none;
+  transition-delay: 110ms;
+}
+
+.welcome-hub.is-entered .welcome-hub-features,
+.welcome-hub.is-entered .welcome-hub-servers {
+  opacity: 1;
+  transform: none;
+  transition-delay: 180ms;
+}
+
+.welcome-hub.is-entered .welcome-hub-cta {
+  opacity: 1;
+  transform: none;
+  transition-delay: 260ms;
+}
+
+.welcome-hub-hero {
+  width: min(300px, 58vw);
+  line-height: 0;
+  color: color-mix(in srgb, var(--fg-color) 72%, #a0a7b8 28%);
+}
+
+.welcome-orbit-art-wrap {
+  display: block;
+  width: 100%;
+}
+
+.welcome-orbit-art-wrap :deep(.welcome-orbit-art),
+.welcome-orbit-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.welcome-hub-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 36rem;
+}
+
+.welcome-hub-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 1.8rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  color: var(--fg-color);
+  text-wrap: balance;
+}
+
+.welcome-hub-sub {
+  margin: 0;
+  max-width: 32rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--fg-color) 62%, transparent);
+  text-wrap: pretty;
+}
+
+.welcome-hub-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  text-align: left;
+}
+
+.welcome-hub-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--g1-color);
+  box-sizing: border-box;
+}
+
+.welcome-hub-feature-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.welcome-hub-feature[data-tone="teal"] .welcome-hub-feature-icon {
+  color: #2fbf7b;
+  background: color-mix(in srgb, #2fbf7b 16%, transparent);
+}
+
+.welcome-hub-feature[data-tone="violet"] .welcome-hub-feature-icon {
+  color: #7c8cff;
+  background: color-mix(in srgb, #7c8cff 16%, transparent);
+}
+
+.welcome-hub-feature[data-tone="rose"] .welcome-hub-feature-icon {
+  color: #ef5b6b;
+  background: color-mix(in srgb, #ef5b6b 16%, transparent);
+}
+
+.welcome-hub-feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+.welcome-hub-feature-text strong {
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.welcome-hub-feature-text span {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--fg-color) 58%, transparent);
+}
+
+.welcome-hub-servers {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(38vh, 280px);
+  overflow: auto;
+  text-align: left;
+}
+
+.welcome-hub-server-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.welcome-hub-server {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 11px 12px;
+  text-align: left;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--g1-color) 90%, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.welcome-hub-server:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 10%, var(--g1-color));
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--panel-border));
+}
+
+.welcome-hub-server:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.welcome-hub-server.preferred {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--panel-border));
+}
+
+.welcome-hub-server-mark {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--server-color, var(--accent)) 20%, transparent);
+  color: color-mix(in srgb, var(--server-color, var(--accent)) 88%, var(--fg-color));
+}
+
+.welcome-hub-server-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.welcome-hub-server-label {
+  font-weight: 650;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-hub-server-host {
+  font-size: 0.76rem;
+  color: color-mix(in srgb, var(--fg-color) 55%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-hub-server-go {
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.welcome-hub-server-edit {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--g1-color) 80%, transparent);
+  color: color-mix(in srgb, var(--fg-color) 62%, transparent);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.welcome-hub-server-edit:hover:not(:disabled) {
+  color: var(--fg-color);
+  border-color: color-mix(in srgb, var(--fg-color) 28%, var(--panel-border));
+}
+
+.welcome-hub-server-edit:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.welcome-hub-cta {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.welcome-hub-divider {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  color: color-mix(in srgb, var(--fg-color) 48%, transparent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.welcome-hub-divider::before,
+.welcome-hub-divider::after {
+  content: "";
+  height: 1px;
+  background: var(--panel-border);
+}
+
+.welcome-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.welcome-hub-primary,
+.welcome-hub-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 11px;
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.welcome-hub-primary {
+  border: 1px solid color-mix(in srgb, var(--fg-color) 18%, transparent);
+  background: color-mix(in srgb, var(--fg-color) 92%, var(--bg-color));
+  color: var(--bg-color);
+}
+
+.welcome-hub-primary:hover:not(:disabled) {
+  background: var(--fg-color);
+}
+
+.welcome-hub-primary:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.welcome-hub-primary .icon {
+  color: inherit;
+}
+
+.welcome-hub-secondary {
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: color-mix(in srgb, var(--fg-color) 82%, transparent);
+}
+
+.welcome-hub-secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--fg-color) 28%, var(--panel-border));
+  color: var(--fg-color);
+  background: color-mix(in srgb, var(--g1-color) 70%, transparent);
+}
+
+.welcome-hub-secondary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 720px) {
+  .welcome-hub {
+    align-items: flex-start;
+    padding-top: 24px;
+  }
+
+  .welcome-hub-hero {
+    width: min(240px, 70vw);
+  }
+
+  .welcome-hub-features {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-hub-feature {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .welcome-hub-cta,
+  .welcome-hub-actions {
+    width: 100%;
+  }
+
+  .welcome-hub-actions {
+    flex-direction: column;
+  }
+
+  .welcome-hub-primary,
+  .welcome-hub-secondary {
+    width: 100%;
+  }
+}
+
 .wd-brand-credit--stage {
   font-size: 0.72rem;
   letter-spacing: 0.06em;
@@ -1073,6 +1537,38 @@ input[name=rename], input[name=paste_name] {
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  letter-spacing: inherit;
+}
+
+.wd-brand-credit-stage-faces {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.wd-brand-credit-stage-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity 480ms ease,
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wd-brand-credit-stage-icon.active {
+  opacity: 0.9;
+  transform: scale(1);
 }
 
 .wd-brand-credit-stage-ver {
@@ -1086,11 +1582,12 @@ input[name=rename], input[name=paste_name] {
 
 .wd-brand-credit--stage .wd-brand-credit-link {
   color: inherit;
-  border-bottom-color: transparent;
+  border-bottom: 1px solid transparent;
   opacity: 0.92;
 }
 
-.wd-brand-credit--stage .wd-brand-credit-link:hover {
+.wd-brand-credit--stage .wd-brand-credit-link:hover,
+.wd-brand-credit-stage-line:hover .wd-brand-credit-link {
   color: var(--accent);
   border-bottom-color: color-mix(in srgb, var(--accent) 35%, transparent);
   opacity: 1;
@@ -1141,6 +1638,14 @@ input[name=rename], input[name=paste_name] {
     0 0 0 1px color-mix(in srgb, var(--panel-border) 45%, transparent);
 }
 
+.welcome-hub.connect-nudge {
+  animation: connect-nudge-shake 0.5s ease forwards;
+}
+
+.welcome-hub.connect-nudge .welcome-hub-primary {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
 @keyframes connect-form-in {
   from {
     opacity: 0;
@@ -1152,7 +1657,12 @@ input[name=rename], input[name=paste_name] {
   }
 }
 
-/* Early boot: index.html adds .wd-booting when a saved server exists. */
+/* Early boot: opaque splash (#wd-boot) covers first paint; #root stays hidden. */
+html.wd-booting #root {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 html.wd-booting .connect-slot,
 html.wd-booting .connect-dialog-card {
   opacity: 0 !important;
@@ -1286,6 +1796,22 @@ html.wd-booting .connect-dialog-card {
 .connect-dialog-card .connect-field input {
   width: 100%;
   box-sizing: border-box;
+}
+
+.connect-dialog-card .connect-field select {
+  width: 100%;
+  box-sizing: border-box;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) calc(50% - 3px),
+    calc(100% - 12px) calc(50% - 3px);
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
 }
 
 .connect-password-wrap {

@@ -8,14 +8,18 @@ import type { useTagBrowse } from '../useTagBrowse.js';
 import type { useServerConnect } from './useServerConnect.js';
 import type { useArchiveIntegration } from './useArchiveIntegration.js';
 import {
+  davMountPathname,
   findServerByHost,
   formatLocationHash,
   formatSettingsLocationHash,
   formatTagLocationHash,
+  locationHashHref,
   parseLocationHash,
+  promotePathnameToHash,
 } from '../locationHash.js';
 import { hostLabel } from '../useServersRegistry.js';
 import type { SettingsCategory } from '../../browser/settingsCategories.js';
+import type { Platform } from '@webdav-client/platform-api';
 
 type Dav = ReturnType<typeof useDavSession>;
 type Servers = ReturnType<typeof useServersRegistry>;
@@ -26,10 +30,34 @@ type ServerConnect = ReturnType<typeof useServerConnect>;
 type Selection = ReturnType<typeof useSelection>;
 type Sidebar = ReturnType<typeof useSidebar>;
 
+function hashAlreadyShowing(next: string, mount: string): boolean {
+  const mountKey = (mount || '/').replace(/\/+$/, '') || '/';
+  const pathKey = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  return window.location.hash === next && pathKey === mountKey;
+}
+
+function setHash(next: string, mode: 'push' | 'replace', mount: string) {
+  if (hashAlreadyShowing(next, mount)) return;
+  const href = locationHashHref(next, mount);
+  if (mode === 'push') history.pushState(null, '', href);
+  else history.replaceState(null, '', href);
+}
+
+/** Settings/tag category-only tweaks stay on one history entry. */
+function preferReplaceHash(from: string, to: string): boolean {
+  const settings = (h: string) => /^#\/settings(\/|$)/.test(h);
+  const tag = (h: string) => /^#\/tags(\/|$)/.test(h);
+  if (settings(from) && settings(to)) return true;
+  if (tag(from) && tag(to)) return true;
+  return false;
+}
+
 /**
  * Keep `location.hash` in sync with browsing state and apply deep links.
+ * Folder / server / overlay navigations use `pushState` so browser Back works.
  */
 export function useLocationHashRouting(opts: {
+  platform: Platform;
   dav: Dav;
   servers: Servers;
   archive: Archive;
@@ -45,6 +73,7 @@ export function useLocationHashRouting(opts: {
   openTagFilter: (color: import('../useItemTags.js').TagColor) => Promise<void>;
 }) {
   const {
+    platform,
     dav,
     servers,
     archive,
@@ -60,6 +89,8 @@ export function useLocationHashRouting(opts: {
     openTagFilter,
   } = opts;
 
+  const mountOf = () => davMountPathname(platform.config.davBaseUrl);
+
   /** Avoid echo loops when we apply a hash ourselves. */
   let applyingHash = false;
 
@@ -67,37 +98,42 @@ export function useLocationHashRouting(opts: {
     return applyingHash;
   }
 
-  function writeLocationHash() {
+  /**
+   * @param mode `push` — user navigation (default from watch).
+   *   `replace` — boot / Back-Forward sync echo (do not grow the stack).
+   */
+  function writeLocationHash(mode: 'push' | 'replace' = 'push') {
     if (applyingHash || typeof window === 'undefined') return;
     // Boot connects to a server before opening `#/tags/…` — don't rewrite the
     // URL to `#/host/` in between (visible flash in the address bar).
     if (sessionRestoring.value) return;
 
-    if (overlay.value === 'settings') {
-      const next = formatSettingsLocationHash(settingsCategory.value);
-      if (window.location.hash === next) return;
+    const mount = mountOf();
+    const write = (next: string) => {
+      const resolved =
+        mode === 'replace' || preferReplaceHash(window.location.hash, next)
+          ? 'replace'
+          : 'push';
       applyingHash = true;
-      history.replaceState(null, '', next);
+      setHash(next, resolved, mount);
       applyingHash = false;
+    };
+
+    if (overlay.value === 'settings') {
+      write(formatSettingsLocationHash(settingsCategory.value));
       return;
     }
 
     if (!dav.session.value) {
       // Drop settings hash when closing overlay without a session.
       if (/^#\/settings(\/|$)/.test(window.location.hash)) {
-        applyingHash = true;
-        history.replaceState(null, '', '#/');
-        applyingHash = false;
+        write('#/');
       }
       return;
     }
 
     if (tagBrowse.active.value && tagBrowse.activeColor.value) {
-      const next = formatTagLocationHash(tagBrowse.activeColor.value);
-      if (window.location.hash === next) return;
-      applyingHash = true;
-      history.replaceState(null, '', next);
-      applyingHash = false;
+      write(formatTagLocationHash(tagBrowse.activeColor.value));
       return;
     }
 
@@ -108,11 +144,7 @@ export function useLocationHashRouting(opts: {
     const path = archive.open.value ? archive.displayPath.value : dav.path.value;
     // Archive virtual paths stay off the shareable hash for now.
     if (archive.open.value) return;
-    const next = formatLocationHash(host, path);
-    if (window.location.hash === next) return;
-    applyingHash = true;
-    history.replaceState(null, '', next);
-    applyingHash = false;
+    write(formatLocationHash(host, path));
   }
 
   watch(
@@ -128,7 +160,7 @@ export function useLocationHashRouting(opts: {
         tagBrowse.activeColor.value,
       ] as const,
     () => {
-      writeLocationHash();
+      writeLocationHash('push');
     },
   );
 
@@ -143,7 +175,10 @@ export function useLocationHashRouting(opts: {
   }
 
   async function applyLocationHash(hash = window.location.hash) {
-    const target = parseLocationHash(hash, servers.servers.value);
+    const mount = mountOf();
+    const target = parseLocationHash(hash, servers.servers.value, {
+      davMount: mount,
+    });
     if (!target) return;
 
     applyingHash = true;
@@ -185,7 +220,8 @@ export function useLocationHashRouting(opts: {
       }
     } finally {
       applyingHash = false;
-      writeLocationHash();
+      // Echo/normalize only — Back already created the history entry.
+      writeLocationHash('replace');
     }
   }
 
@@ -204,6 +240,14 @@ export function useLocationHashRouting(opts: {
     sidebar.closeMobile();
   }
 
+  /** Re-run mount-aware pathname→hash normalize (boot, after config is known). */
+  function normalizeLocationForMount() {
+    return promotePathnameToHash({
+      davBaseUrl: platform.config.davBaseUrl,
+      uiBase: platform.config.uiBase,
+    });
+  }
+
   return {
     writeLocationHash,
     applyLocationHash,
@@ -212,5 +256,6 @@ export function useLocationHashRouting(opts: {
     openSettings,
     closeOverlay,
     setSettingsCategory,
+    normalizeLocationForMount,
   };
 }

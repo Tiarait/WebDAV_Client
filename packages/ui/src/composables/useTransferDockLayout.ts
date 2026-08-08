@@ -34,6 +34,8 @@ export function useTransferDockLayout(opts: {
   hasActive: Source<boolean>;
   hasFinished: Source<boolean>;
   filter: Ref<TransferFilter>;
+  /** Dual-pane: clear pane status strips + prefer BR away from mid gutter / health. */
+  dualPane?: Source<boolean>;
 }) {
   const mode = ref<TransferDockMode>('panel');
   const left = ref(0);
@@ -57,6 +59,18 @@ export function useTransferDockLayout(opts: {
     right: number;
     edges: { left?: boolean; bottom?: boolean };
   } | null = null;
+
+  /** Extra bottom inset when pane status footers are visible (dual-pane). */
+  function bottomMargin(base = 16): number {
+    // `.wd-pane-status` ≈ 22px + border; keep a small gap above it.
+    return toValue(opts.dualPane) ? base + 28 : base;
+  }
+
+  /** Left inset so mini doesn't sit on the server-health stack (bottom-left). */
+  function leftMarginForSlot(slot: MiniSlot, base = 16): number {
+    if (slot === 'bl' && toValue(opts.dualPane)) return base + 44;
+    return base;
+  }
 
   function dockWidth(): number {
     if (mode.value === 'mini') return MINI_W;
@@ -87,23 +101,25 @@ export function useTransferDockLayout(opts: {
 
   function placePanelAtSlot(slot: MiniSlot = miniSlot.value) {
     const margin = 16;
+    const bottom = bottomMargin(margin);
     const w = dockWidth();
     const h = panelH.value;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    if (slot === 'bl') left.value = margin;
+    if (slot === 'bl') left.value = leftMarginForSlot('bl', margin);
     else if (slot === 'bc') left.value = Math.max(margin, (vw - w) / 2);
     else left.value = Math.max(margin, vw - w - margin);
-    top.value = Math.max(margin, vh - h - margin);
+    top.value = Math.max(margin, vh - h - bottom);
     positioned.value = true;
   }
 
   function clampPos() {
     const margin = 8;
+    const bottom = Math.max(margin, bottomMargin(16) - 8);
     const w = dockWidth();
     const h = dockHeight();
     left.value = Math.min(Math.max(margin, left.value), window.innerWidth - w - margin);
-    top.value = Math.min(Math.max(margin, top.value), window.innerHeight - h - margin);
+    top.value = Math.min(Math.max(margin, top.value), window.innerHeight - h - bottom);
   }
 
   function clampSize(
@@ -151,17 +167,43 @@ export function useTransferDockLayout(opts: {
 
   function snapMini() {
     const margin = 16;
+    const bottom = bottomMargin(margin);
     const w = MINI_W;
     const h = MINI_H;
     const cx = left.value + w / 2;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const dual = !!toValue(opts.dualPane);
+    const bl: { slot: MiniSlot; left: number; top: number } = {
+      slot: 'bl',
+      left: leftMarginForSlot('bl', margin),
+      top: vh - h - bottom,
+    };
+    const br: { slot: MiniSlot; left: number; top: number } = {
+      slot: 'br',
+      left: vw - w - margin,
+      top: vh - h - bottom,
+    };
+    // Dual-pane: park BR by default (away from mid gutter, health, left status).
+    // Only snap BL if the user dragged clearly into the left third.
+    if (dual) {
+      const spot = cx < vw * 0.34 ? bl : br;
+      miniSlot.value = spot.slot;
+      left.value = spot.left;
+      top.value = spot.top;
+      positioned.value = true;
+      return;
+    }
     const spots: { slot: MiniSlot; left: number; top: number }[] = [
-      { slot: 'bl', left: margin, top: vh - h - margin },
-      { slot: 'br', left: vw - w - margin, top: vh - h - margin },
-      { slot: 'bc', left: Math.max(margin, (vw - w) / 2), top: vh - h - margin },
+      bl,
+      br,
+      {
+        slot: 'bc',
+        left: Math.max(margin, (vw - w) / 2),
+        top: vh - h - bottom,
+      },
     ];
-    let best = spots[1]!;
+    let best = br;
     let bestDist = Infinity;
     for (const spot of spots) {
       const dx = cx - (spot.left + w / 2);
@@ -334,6 +376,16 @@ export function useTransferDockLayout(opts: {
       }
       if (mode.value === 'expanded' && !userPinnedExpanded.value) setMode('panel');
       else if (!positioned.value) setMode('panel');
+    },
+  );
+
+  watch(
+    () => !!toValue(opts.dualPane),
+    () => {
+      if (!toValue(opts.visible)) return;
+      if (mode.value === 'mini') snapMini();
+      else if (mode.value === 'panel') placePanelAtSlot(miniSlot.value);
+      else clampPos();
     },
   );
 

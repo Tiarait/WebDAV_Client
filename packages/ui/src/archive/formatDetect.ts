@@ -59,3 +59,42 @@ export function isBrowsableArchive(fileName: string): boolean {
   const kind = detectArchiveFormat(fileName)?.kind;
   return !!kind && BROWSABLE_KINDS.has(kind);
 }
+
+/** Plain `.gz` / `.gzip` (not `.tar.gz`) — inflate for preview, not browse as a tree. */
+export function isPlainGzipFile(fileName: string): boolean {
+  return detectArchiveFormat(fileName)?.kind === 'gzip';
+}
+
+/** RAR / 7z / xz / … — recognized archives we cannot open in-app. */
+export function isUnsupportedArchive(fileName: string): boolean {
+  return detectArchiveFormat(fileName)?.kind === 'unsupported';
+}
+
+/** Strip one trailing `.gz` / `.gzip` for preview classification (`readme.txt.gz` → `readme.txt`). */
+export function gzipInnerFileName(fileName: string): string | null {
+  if (!isPlainGzipFile(fileName)) return null;
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.gzip')) return fileName.slice(0, -5);
+  if (lower.endsWith('.gz')) return fileName.slice(0, -3);
+  return null;
+}
+
+/** Display label for archive format (ZIP, RAR, 7Z, …). */
+export function archiveKindLabel(fileName: string): string | null {
+  const fmt = detectArchiveFormat(fileName);
+  if (!fmt) return null;
+  switch (fmt.kind) {
+    case 'zip':
+      return fmt.ext.toUpperCase();
+    case 'tar':
+      return 'TAR';
+    case 'tar.gz':
+      return 'TAR.GZ';
+    case 'gzip':
+      return 'GZIP';
+    case 'unsupported':
+      return fmt.ext.toUpperCase();
+    default:
+      return fmt.ext.toUpperCase();
+  }
+}

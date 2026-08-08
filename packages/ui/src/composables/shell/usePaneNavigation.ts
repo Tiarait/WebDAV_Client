@@ -1,6 +1,6 @@
 import { ref, type ComputedRef, type Ref } from 'vue';
 import type { DavResource } from '@webdav-client/core';
-import type { Platform } from '@webdav-client/platform-api';
+import { canAddExtraServers, type Platform } from '@webdav-client/platform-api';
 import type { TreeNode } from '../../tree/types.js';
 import { t } from '../../i18n/index.js';
 import * as transferOps from '../../dav/transferOps.js';
@@ -17,11 +17,16 @@ import type { useServersRegistry } from '../useServersRegistry.js';
 import type { useSidebar } from '../useSidebar.js';
 import type { useTagBrowse } from '../useTagBrowse.js';
 import type { useToast } from '../useToast.js';
-import type { useUploadQueue, UploadRow } from '../useUploadQueue.js';
+import type { useUploadQueue } from '../useUploadQueue.js';
 import type { useFileActions, RelocateState } from './useFileActions.js';
 import type { useServerConnect } from './useServerConnect.js';
 import type { DualPane } from './useDualPane.js';
 import type { PaneSelection } from './usePaneSelection.js';
+import { createOpenTagBrowseItem } from './openTagBrowseItem.js';
+import { createPaneUploadHandlers } from './paneUploadHandlers.js';
+import { enqueueDeleteBatch } from './fileActionsDelete.js';
+import { invalidateListingCache } from '../../dav/listingCache.js';
+import { ensureDirSlash } from '../../tree/types.js';
 
 export interface PaneNavigationDeps {
   platform: Platform;
@@ -38,6 +43,8 @@ export interface PaneNavigationDeps {
   toast: ReturnType<typeof useToast>;
   uploads: ReturnType<typeof useUploadQueue>;
   fileActions: ReturnType<typeof useFileActions>;
+  /** Shared TransferDock queue (copy/move/delete). */
+  crossServerQueue: ReturnType<typeof import('../useCrossServerQueue.js').useCrossServerQueue>;
   serverConnect: ReturnType<typeof useServerConnect>;
   tagBrowse: ReturnType<typeof useTagBrowse>;
   dualPane: ComputedRef<boolean>;
@@ -71,8 +78,8 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     sidebar,
     dialogs,
     toast,
-    uploads,
     fileActions,
+    crossServerQueue,
     serverConnect,
     tagBrowse,
     dualPane,
@@ -97,10 +104,8 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     pathSync,
     withPathSyncLock,
     secondaryServerId,
-    secondaryClient,
     secondary,
     secondarySelection,
-    applySecondaryLocation,
     mirrorLocationFrom,
     focusPane,
     secondaryTransferCtx,
@@ -116,27 +121,71 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     return i <= 0 ? '/' : clean.slice(0, i + 1);
   }
 
-  /** No servers yet — toast + nudge CONNECT DIALOG A (empty-state). */
+  const {
+    uploadCtx,
+    onUpload,
+    onUploadPickFiles,
+    onUploadPickFolder,
+    onUploadShowError,
+  } = createPaneUploadHandlers({
+    platform: deps.platform,
+    dav,
+    dialogs,
+    toast,
+    uploads: deps.uploads,
+    dualPane,
+    activeServerId: () => servers.activeId.value,
+    dual,
+  });
+
+  const openTagBrowseItem = createOpenTagBrowseItem({
+    dav,
+    servers,
+    tagBrowse,
+    archiveIntegration,
+    serverConnect,
+    dual,
+    exitTagBrowseAll,
+    dismissTagBrowseOn,
+    pathParentOf,
+  });
+
+  /** No servers yet — toast + open Add server (or nudge welcome CTA). */
   function onNeedServer() {
     toast.warning(t('Add a server first'));
-    // Mobile drawer: close so the empty-state card is visible behind it.
     sidebar.closeMobile();
+
+    if (!canAddExtraServers(platform.config)) {
+      const card = document.querySelector<HTMLElement>(
+        '.connect-slot [data-connect-surface="empty-state"]',
+      );
+      card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+
+    if (!servers.servers.value.length) {
+      serverConnect.onAddServer();
+      return;
+    }
 
     const card = document.querySelector<HTMLElement>(
       '.connect-slot [data-connect-surface="empty-state"]',
     );
-    if (!card) return;
+    if (!card) {
+      serverConnect.onAddServer();
+      return;
+    }
 
     card.classList.remove('connect-nudge', 'connect-enter');
     card.classList.add('connect-ready');
-    // Restart nudge animation.
     void card.offsetWidth;
     card.classList.remove('connect-ready');
     card.classList.add('connect-nudge');
 
     card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    const url = document.getElementById('wd-connect-url') as HTMLInputElement | null;
-    url?.focus();
+    card
+      .querySelector<HTMLButtonElement>('.welcome-hub-primary')
+      ?.focus();
   }
 
   async function onOpenTree() {
@@ -164,51 +213,10 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     }
   }
 
-  function uploadCtx() {
-    if (!dav.session.value) return null;
-    const onSecondary =
-      dualPane.value &&
-      focusedPane.value === 'b' &&
-      secondaryClient.value &&
-      secondaryServerId.value;
-    return {
-      client: onSecondary ? secondaryClient.value! : dav.session.value.client,
-      destFolder: onSecondary ? secondary.path.value : dav.path.value,
-      dialogs: { pickAction: dialogs.pickAction },
-      onSuccess: () => {
-        void dav.reload();
-        if (dualPane.value) void secondary.reload();
-      },
-      nativeUpload: platform.shell.uploadFile,
-      nativePathUpload: platform.shell.uploadFromPath,
-    };
-  }
-
-  function onUpload(files: FileList | File[]) {
-    const ctx = uploadCtx();
-    if (!ctx) return;
-    uploads.open();
-    return uploads.enqueue(files, ctx);
-  }
-
-  function onUploadPickFiles() {
-    const ctx = uploadCtx();
-    if (ctx) uploads.pickFiles(ctx);
-  }
-
-  function onUploadPickFolder() {
-    const ctx = uploadCtx();
-    if (ctx) uploads.pickFolder(ctx);
-  }
-
-  function onUploadShowError(row: UploadRow) {
-    if (row.error) toast.error(row.error);
-  }
-
   function onOpenSearch() {
     dismissTagBrowseOn(focusedPane.value);
     if (dualPane.value && focusedPane.value === 'b') {
-      const client = secondaryClient.value;
+      const client = dual.secondaryClient.value;
       if (!client) {
         toast.error(t('Source server is unavailable.'));
         return;
@@ -272,49 +280,6 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     await archiveIntegration.navigate(next);
   }
 
-  /** Open a tag-browse hit; switch server when the item lives on another mount. */
-  async function openTagBrowseItem(item: DavResource, pane: 'a' | 'b' = 'a') {
-    const meta = tagBrowse.metaFor(item);
-    const serverId =
-      meta?.serverId ??
-      (pane === 'b' ? secondaryServerId.value : servers.activeId.value);
-    if (pathSync.value) {
-      exitTagBrowseAll();
-    } else {
-      dismissTagBrowseOn(pane);
-    }
-    if (!serverId) return;
-
-    if (pane === 'b' && !pathSync.value) {
-      const targetPath = item.isDir ? item.path : pathParentOf(item.path);
-      await withPathSyncLock(async () => {
-        await applySecondaryLocation(serverId, targetPath);
-      });
-      if (!item.isDir) {
-        const found =
-          secondary.items.value.find((i) => i.path === item.path) ?? item;
-        archiveIntegration.onItemActivate(found);
-      }
-      return;
-    }
-
-    if (serverId !== servers.activeId.value || !dav.session.value) {
-      const targetPath = item.isDir ? item.path : pathParentOf(item.path);
-      await serverConnect.onActivateServer(serverId, { path: targetPath });
-      if (!dav.session.value) return;
-      if (!item.isDir) {
-        const found =
-          dav.items.value.find((i) => i.path === item.path) ?? item;
-        archiveIntegration.onItemActivate(found);
-      }
-      if (pathSync.value) await mirrorLocationFrom('a');
-      return;
-    }
-    if (item.isDir) await archiveIntegration.navigate(item.path);
-    else archiveIntegration.onItemActivate(item);
-    if (pathSync.value) await mirrorLocationFrom('a');
-  }
-
   /** Listing clicks must exit tag browse before opening a folder (archiveIntegration.navigate alone does not). */
   function onItemClick(e: MouseEvent, item: DavResource) {
     focusPane('a');
@@ -348,7 +313,7 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
       return;
     }
     if (item.isDir) void navigate(item.path);
-    else archiveIntegration.onItemActivate(item);
+    else archiveIntegration.onItemActivate(item, servers.activeId.value);
   }
 
   function onSecondaryItemClick(e: MouseEvent, item: DavResource) {
@@ -408,7 +373,7 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
       void secondary.openPath(item.path);
     } else if (appPrefs.prefs.value.fileOpenAction === 'menu') {
       /* Listing opens the row menu */
-    } else archiveIntegration.onItemActivate(item);
+    } else archiveIntegration.onItemActivate(item, secondaryServerId.value);
   }
 
   function onSecondaryItemActivate(item: DavResource) {
@@ -421,7 +386,7 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
       if (search.active.value && searchPane.value === 'b') search.exit();
       dismissTagBrowseOn('b');
       void secondary.openPath(item.path);
-    } else archiveIntegration.onItemActivate(item);
+    } else archiveIntegration.onItemActivate(item, secondaryServerId.value);
   }
 
   async function requestMkdir() {
@@ -455,18 +420,42 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     await fileActions.requestMkfile();
   }
 
-  async function onSecondarySelDelete() {
+  async function onSecondarySelDelete(): Promise<boolean> {
     const list = secondarySelection.selectedItems(secondary.items.value);
-    if (!list.length) return;
+    if (!list.length) return false;
     const same =
       secondaryServerId.value === servers.activeId.value || !secondaryServerId.value;
+    const ctx = same ? null : secondaryTransferCtx();
+    const client = same
+      ? dav.session.value?.client ?? null
+      : ctx?.client ?? null;
+    if (!client) return false;
+
+    const queued = await enqueueDeleteBatch(
+      {
+        queue: crossServerQueue,
+        confirm: dialogs.confirm,
+        pickAction: dialogs.pickAction,
+      },
+      {
+        client,
+        items: list,
+        onDone: async () => {
+          invalidateListingCache();
+          secondarySelection.clear();
+          await secondary.reload();
+          if (same) await dav.reload();
+        },
+      },
+    );
+    if (queued === 'queued') return true;
+    if (queued === 'canceled') return false;
+
     let ok = false;
     if (same) {
-      ok = await dav.deleteItems(list);
-    } else {
-      const ctx = secondaryTransferCtx();
-      if (!ctx) return;
-      ok = await transferOps.deleteItems(ctx, list);
+      ok = await dav.deleteItems(list, { alreadyConfirmed: true });
+    } else if (ctx) {
+      ok = await transferOps.deleteItems(ctx, list, { alreadyConfirmed: true });
     }
     if (ok) {
       toast.show(
@@ -481,14 +470,15 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
       const err = same ? dav.error.value : secondary.error.value;
       if (err) toast.error(err);
     }
+    return ok;
   }
 
   async function onSecondarySelDownload() {
-    const list = secondarySelection
-      .selectedItems(secondary.items.value)
-      .filter((i) => !i.isDir);
+    const list = secondarySelection.selectedItems(secondary.items.value);
     if (!list.length) return;
-    const started = await archiveIntegration.downloadItemsAny(list);
+    const started = await archiveIntegration.downloadItemsAny(list, {
+      serverId: secondaryServerId.value,
+    });
     if (started) secondarySelection.clear();
   }
 
@@ -512,6 +502,33 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
       await serverConnect.onActivateServer(id, opts);
     });
     if (pathSync.value) await mirrorLocationFrom('a');
+  }
+
+  /** Open the destination folder of a successful upload / copy-move transfer. */
+  async function openTransferDest(opts: {
+    destFolder: string;
+    destServerId?: string | null;
+  }) {
+    const folder = ensureDirSlash(opts.destFolder || '/');
+    const sid = opts.destServerId ?? servers.activeId.value;
+
+    if (dualPane.value && sid && sid === secondaryServerId.value) {
+      dismissTagBrowseOn('b');
+      focusedPane.value = 'b';
+      if (secondary.path.value !== folder) await secondary.openPath(folder);
+      return;
+    }
+
+    if (sid && sid !== servers.activeId.value) {
+      await activateServerOnLeft(sid, { path: folder });
+      return;
+    }
+
+    dismissTagBrowseOn('a');
+    search.exit();
+    archive.close();
+    focusedPane.value = 'a';
+    if (dav.path.value !== folder) await dav.openPath(folder);
   }
 
   async function openPin(pin: { serverId: string; path: string }) {
@@ -557,6 +574,7 @@ export function usePaneNavigation(deps: PaneNavigationDeps) {
     onSecondarySelDownload,
     onSecondarySelMove,
     activateServerOnLeft,
+    openTransferDest,
     openPin,
     onRefresh,
   };

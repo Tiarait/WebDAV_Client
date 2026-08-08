@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WebDAV Client by TiarApps</title>
+    <title>WebDAV FS</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="/app-icon.png" />
     <script>
+      /* Theme + custom palette before first paint. */
       (function () {
         try {
           var t = localStorage.getItem('theme');
@@ -15,7 +16,34 @@
               ? 'dark'
               : 'light';
           }
-          document.documentElement.setAttribute('data-theme', t);
+          var root = document.documentElement;
+          root.setAttribute('data-theme', t);
+          root.style.colorScheme = t;
+
+          // Match core.css defaults; override with custom_colors when set.
+          var fallback = {
+            light: { bg: '#f5f5f5', accent: '#2196f3', accent2: '#1976d2' },
+            dark: { bg: '#0d1117', accent: '#3b82f6', accent2: '#60a5fa' },
+          };
+          var palette = fallback[t];
+          try {
+            var raw = localStorage.getItem('custom_colors');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              var custom = parsed && parsed[t];
+              if (custom && custom.bg) {
+                palette = {
+                  bg: custom.bg,
+                  accent: custom.accent || palette.accent,
+                  accent2: custom.accent2 || palette.accent2,
+                };
+              }
+            }
+          } catch (e) {}
+          root.style.setProperty('--bg-color', palette.bg);
+          root.style.setProperty('--accent', palette.accent);
+          root.style.setProperty('--accent2', palette.accent2);
+          root.style.setProperty('--accent-2', palette.accent2);
 
           var lang = localStorage.getItem('wd_lang');
           if (!lang) {
@@ -25,19 +53,92 @@
             else lang = String(nav).slice(0, 2).toLowerCase();
           }
           if (lang) {
-            document.documentElement.setAttribute('data-lang', lang);
-            document.documentElement.setAttribute('lang', lang);
+            root.setAttribute('data-lang', lang);
+            root.setAttribute('lang', lang);
           }
 
-          // Hide connect UI until Vue finishes session restore (avoids flash).
-          if (localStorage.getItem('wd_active_server_id')) {
-            document.documentElement.classList.add('wd-booting');
-          }
+          root.classList.add('wd-booting');
+
+          (function promotePath() {
+            var proto = location.protocol;
+            if (proto !== 'http:' && proto !== 'https:') return;
+            var path = location.pathname || '/';
+            var reserved =
+              path === '/' ||
+              path.indexOf('/~assets~/') === 0 ||
+              path.indexOf('/webdav-proxy') === 0 ||
+              path.indexOf('/config-js') === 0 ||
+              path === '/logout' ||
+              path.indexOf('/logs') === 0 ||
+              path === '/check_space' ||
+              path === '/favicon.ico' ||
+              path.indexOf('/.well-known/') === 0;
+            var rawHash = (location.hash || '').replace(/^#/, '').trim();
+            var hasHash = rawHash && rawHash !== '/';
+            if (hasHash) {
+              if (path !== '/' && !reserved) {
+                history.replaceState(null, '', '/' + location.hash);
+              }
+              return;
+            }
+            if (reserved) return;
+            var segs = path.split('/').filter(Boolean).map(decodeURIComponent);
+            var enc = segs.map(encodeURIComponent).join('/');
+            var hash = enc ? '#/' + enc : '#/';
+            history.replaceState(null, '', '/' + hash);
+          })();
         } catch (e) {}
       })();
     </script>
+    <style>
+      html.wd-booting,
+      html.wd-booting body {
+        margin: 0;
+        min-height: 100%;
+        min-height: 100dvh;
+        background: var(--bg-color, #0d1117);
+      }
+      html.wd-booting #root {
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+      #wd-boot {
+        display: none;
+      }
+      html.wd-booting #wd-boot {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 100dvh;
+        box-sizing: border-box;
+        background: var(--bg-color, #0d1117);
+        pointer-events: none;
+      }
+      html.wd-booting #wd-boot .wd-boot-spinner {
+        width: 36px;
+        height: 36px;
+        box-sizing: border-box;
+        border-radius: 50%;
+        border: 3px solid color-mix(in srgb, var(--accent, #3b82f6) 22%, transparent);
+        border-top-color: var(--accent, #3b82f6);
+        animation: wd-boot-spin 0.7s linear infinite;
+      }
+      @keyframes wd-boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="wd-boot" aria-hidden="true"><span class="wd-boot-spinner"></span></div>
     <div id="root"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

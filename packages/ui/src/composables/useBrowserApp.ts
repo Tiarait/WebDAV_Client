@@ -1,9 +1,10 @@
 import { computed, ref, watch } from 'vue';
-import { createDavClient, type DavResource } from '@webdav-client/core';
-import type { Platform } from '@webdav-client/platform-api';
+import { createDavClient, type DavClient, type DavResource } from '@webdav-client/core';
+import { canAddExtraServers, type Platform } from '@webdav-client/platform-api';
 import { useAppLog } from './useAppLog.js';
 import { useAppPrefs } from './useAppPrefs.js';
 import { useArchiveBrowser } from './useArchiveBrowser.js';
+import { usePathHistory } from './usePathHistory.js';
 import { useItemTags } from './useItemTags.js';
 import { usePins } from './usePins.js';
 import { useTagBrowse } from './useTagBrowse.js';
@@ -14,8 +15,9 @@ import { useFolderTree } from './useFolderTree.js';
 import { useMarquee } from './useMarquee.js';
 import { usePreview } from './usePreview.js';
 import { useSearch } from './useSearch.js';
+import { useServerHealth, type ServerHealthTarget } from './useServerHealth.js';
 import { useSelection } from './useSelection.js';
-import { useServersRegistry } from './useServersRegistry.js';
+import { useServersRegistry, hostLabel } from './useServersRegistry.js';
 import { serverColorHex, nextFreeServerColor } from './serverColors.js';
 import { useSidebar } from './useSidebar.js';
 import { useTheme } from './useTheme.js';
@@ -28,8 +30,15 @@ import { useTextEditor } from './useTextEditor.js';
 import { useToast } from './useToast.js';
 import { useUploadQueue } from './useUploadQueue.js';
 import { useDownloadQueue } from './useDownloadQueue.js';
+import { useCrossServerQueue } from './useCrossServerQueue.js';
+import { invalidateListingCache } from '../dav/listingCache.js';
+import { hydrateFolderArchiveFromRecord } from '../dav/folderArchiveSync.js';
 import { loadOsDragOutFiles, osDragOutBlockedReason } from '../dav/osDragOut.js';
-import { useArchiveIntegration } from './shell/useArchiveIntegration.js';
+import { useArchiveIntegration, type ItemDavAccess } from './shell/useArchiveIntegration.js';
+import {
+  resolveClientForServerId,
+  resolveServerIdForItem,
+} from '../dav/itemServerResolve.js';
 import {
   emptyTransferPlan,
   useFileActions,
@@ -75,6 +84,7 @@ export function useBrowserApp(platform: Platform) {
   const archive = useArchiveBrowser();
   const uploads = useUploadQueue();
   const downloads = useDownloadQueue(platform);
+  const crossServerXfers = useCrossServerQueue();
 
   const showingTree = ref(false);
   const autoTried = ref(false);
@@ -102,6 +112,10 @@ export function useBrowserApp(platform: Platform) {
   const knownServerIds = computed(() => servers.servers.value.map((s) => s.id));
   const pins = usePins(servers.activeId, knownServerIds);
   const itemTags = useItemTags(servers.activeId);
+  // Restore folder-ZIP adapters from saved server meta (re-probed on connect).
+  for (const s of servers.servers.value) {
+    hydrateFolderArchiveFromRecord(s);
+  }
   const getClientFor = async (serverId: string) => {
     if (serverId === servers.activeId.value && dav.session.value) {
       return dav.session.value.client;
@@ -137,11 +151,58 @@ export function useBrowserApp(platform: Platform) {
   const itemExtras = useItemExtras({
     getClient: () => dav.session.value?.client ?? null,
     openEdit: (item) => textEditor.open(item),
+    platform,
   });
 
   const appPrefs = useAppPrefs();
   const dualPane = computed(() => appPrefs.prefs.value.dualPane);
   const { locale: appLocale } = useI18n();
+
+  /** Filled after useDualPane — itemAccess reads these for secondary pane. */
+  const dualRef: {
+    secondaryServerId: string | null;
+    secondaryClient: DavClient | null;
+  } = { secondaryServerId: null, secondaryClient: null };
+
+  const itemAccess: ItemDavAccess = {
+    resolveServerId(item, hint) {
+      const meta = tagBrowse.metaFor(item);
+      return resolveServerIdForItem(item, {
+        hint,
+        tagServerId: meta?.serverId ?? null,
+        servers: servers.servers.value,
+        activeId: servers.activeId.value,
+        activeBaseUrl: dav.session.value?.baseUrl ?? null,
+        secondaryId: dualRef.secondaryServerId,
+        secondaryBaseUrl: dualRef.secondaryClient?.baseUrl ?? null,
+      });
+    },
+    getConnectedClient(serverId) {
+      return resolveClientForServerId(serverId, {
+        activeId: servers.activeId.value,
+        activeClient: dav.session.value?.client ?? null,
+        secondaryId: dualRef.secondaryServerId,
+        secondaryClient: dualRef.secondaryClient,
+      });
+    },
+    getClientFor,
+    resolveBaseUrl(_item, serverId) {
+      if (serverId === servers.activeId.value && dav.session.value) {
+        return dav.session.value.baseUrl;
+      }
+      if (
+        serverId &&
+        serverId === dualRef.secondaryServerId &&
+        dualRef.secondaryClient
+      ) {
+        return dualRef.secondaryClient.baseUrl;
+      }
+      const rec = serverId
+        ? servers.servers.value.find((s) => s.id === serverId)
+        : null;
+      return rec?.url ?? dav.session.value?.baseUrl ?? null;
+    },
+  };
 
   const archiveIntegration = useArchiveIntegration({
     platform,
@@ -155,6 +216,7 @@ export function useBrowserApp(platform: Platform) {
     prefs: appPrefs.prefs,
     downloads,
     dialogs,
+    itemAccess,
   });
   const listingSort = useListingSort();
 
@@ -170,6 +232,7 @@ export function useBrowserApp(platform: Platform) {
     showingTree,
     connectPrefill,
     connectHeading,
+    canAddServer: () => canAddExtraServers(platform.config),
   });
 
   const dual = useDualPane({
@@ -193,6 +256,7 @@ export function useBrowserApp(platform: Platform) {
     focusedPane,
     searchPane,
     pathSync,
+    isPathSyncLocked,
     secondaryServerId,
     secondaryClient,
     secondary,
@@ -220,6 +284,63 @@ export function useBrowserApp(platform: Platform) {
     focusPane,
     setDualPane,
   } = dual;
+
+  /** DAV folder history (archive inner paths stay out — reopen is not a path alone). */
+  const historyPathA = computed(() => dav.path.value || '/');
+  const historyPathB = computed(() => secondary.path.value || '/');
+
+  const pathHistoryA = usePathHistory(historyPathA, {
+    suppress: () => isPathSyncLocked(),
+  });
+  const pathHistoryB = usePathHistory(historyPathB, {
+    suppress: () => isPathSyncLocked(),
+  });
+
+  watch(
+    () => servers.activeId.value,
+    (id, prev) => {
+      if (prev != null && id !== prev) pathHistoryA.reset();
+    },
+  );
+  watch(secondaryServerId, (id, prev) => {
+    if (prev != null && id !== prev) pathHistoryB.reset();
+  });
+
+  watch(
+    [secondaryServerId, secondaryClient],
+    () => {
+      dualRef.secondaryServerId = secondaryServerId.value;
+      dualRef.secondaryClient = secondaryClient.value;
+    },
+    { immediate: true },
+  );
+
+  const serverHealth = useServerHealth({
+    dialogs,
+    toast,
+    enabled: () => appPrefs.prefs.value.serverHealthCheck,
+    /** Only servers currently open in a pane (A, and B when dual) — never the whole registry. */
+    targets: () => {
+      const out: ServerHealthTarget[] = [];
+      const seen = new Set<string>();
+      const push = (id: string | null | undefined, client: DavClient | null | undefined) => {
+        if (!id || !client || seen.has(id)) return;
+        seen.add(id);
+        const rec = servers.servers.value.find((s) => s.id === id);
+        out.push({
+          id,
+          label: rec?.label || hostLabel(client.baseUrl) || id,
+          colorHex: serverColorHex(servers.colorOf(id)),
+          client,
+        });
+      };
+      push(servers.activeId.value, dav.session.value?.client);
+      if (dualPane.value) {
+        push(secondaryServerId.value, secondaryClient.value);
+      }
+      return out;
+    },
+  });
 
   const paneSelection = usePaneSelection({
     appPrefs,
@@ -259,6 +380,7 @@ export function useBrowserApp(platform: Platform) {
     search,
     dav,
     servers,
+    sessionRestoring,
     secondary,
   });
 
@@ -274,6 +396,8 @@ export function useBrowserApp(platform: Platform) {
     canLogout,
     onAccountLogout,
   } = header;
+
+  const canAddServer = computed(() => canAddExtraServers(platform.config));
 
   const treeRoots = computed(() => {
     void tree.revision.value;
@@ -292,6 +416,14 @@ export function useBrowserApp(platform: Platform) {
     downloadItems: (list) => archiveIntegration.downloadItemsAny(list),
     activeServerId: () => servers.activeId.value,
     getClientFor,
+    crossServerQueue: crossServerXfers,
+    serverLabel: (id) =>
+      (id ? servers.servers.value.find((s) => s.id === id)?.label : null) ||
+      id ||
+      '',
+    adaptBrowserPut: platform.adaptBrowserDavRequest
+      ? (url, headers) => platform.adaptBrowserDavRequest!(url, headers)
+      : undefined,
     getPasteDest: () => {
       if (dualPane.value && focusedPane.value === 'b') {
         return {
@@ -306,6 +438,7 @@ export function useBrowserApp(platform: Platform) {
     },
     async onAfterTransfer() {
       secondarySelection.clear();
+      invalidateListingCache();
       await dav.reload();
       if (dualPane.value && secondaryClient.value) await secondary.reload();
     },
@@ -326,6 +459,7 @@ export function useBrowserApp(platform: Platform) {
     toast,
     uploads,
     fileActions,
+    crossServerQueue: crossServerXfers,
     serverConnect,
     tagBrowse,
     dualPane,
@@ -368,9 +502,49 @@ export function useBrowserApp(platform: Platform) {
     onSecondarySelDownload,
     onSecondarySelMove,
     activateServerOnLeft,
+    openTransferDest,
     openPin,
     onRefresh,
   } = navigation;
+
+  async function navigateHistoryPath(pane: 'a' | 'b', path: string) {
+    focusPane(pane);
+    if (pane === 'b') {
+      dismissTagBrowseOn('b');
+      if (search.active.value && searchPane.value === 'b') search.exit();
+      await secondary.openPath(path);
+      return;
+    }
+    dismissTagBrowseOn('a');
+    if (search.active.value && searchPane.value === 'a') search.exit();
+    await navigate(path);
+  }
+
+  async function onHistoryBack(pane?: 'a' | 'b') {
+    const id = pane ?? focusedPane.value;
+    // Opening an archive does not change dav.path — treat dismiss as one Back step.
+    if (id === 'a' && archive.open.value) {
+      focusPane('a');
+      archive.close();
+      return;
+    }
+    const hist = id === 'b' ? pathHistoryB : pathHistoryA;
+    await hist.goBack((p) => navigateHistoryPath(id, p));
+  }
+
+  async function onHistoryForward(pane?: 'a' | 'b') {
+    const id = pane ?? focusedPane.value;
+    const hist = id === 'b' ? pathHistoryB : pathHistoryA;
+    await hist.goForward((p) => navigateHistoryPath(id, p));
+  }
+
+  /** Toolbar: Back also enabled while an archive is open on A. */
+  const canHistoryBackA = computed(
+    () => pathHistoryA.canGoBack.value || archive.open.value,
+  );
+  const canHistoryForwardA = pathHistoryA.canGoForward;
+  const canHistoryBackB = pathHistoryB.canGoBack;
+  const canHistoryForwardB = pathHistoryB.canGoForward;
 
   function paneServerFromEl(el: HTMLElement): string | null {
     const pane = el.closest('.wd-pane[data-pane-server]') as HTMLElement | null;
@@ -493,6 +667,10 @@ export function useBrowserApp(platform: Platform) {
     headerTitle,
     (h) => {
       if (typeof document === 'undefined') return;
+      if (sessionRestoring.value) {
+        document.title = title;
+        return;
+      }
       document.title = h && h !== title ? `${h} · ${title}` : title;
     },
     { immediate: true },
@@ -506,7 +684,9 @@ export function useBrowserApp(platform: Platform) {
     openSettings,
     closeOverlay,
     setSettingsCategory,
+    normalizeLocationForMount,
   } = useLocationHashRouting({
+    platform,
     dav,
     servers,
     archive,
@@ -537,6 +717,7 @@ export function useBrowserApp(platform: Platform) {
     writeLocationHash,
     applyLocationHash,
     isApplyingHash,
+    normalizeLocationForMount,
   });
 
   const qr = ref<{ open: boolean; url: string; filename: string }>({
@@ -547,10 +728,19 @@ export function useBrowserApp(platform: Platform) {
 
   function showQr(item: DavResource) {
     const meta = tagBrowse.metaFor(item);
-    let url = meta?.realHref || item.href || item.path;
+    const raw = meta?.realHref || item.href || item.path;
+    let url = raw;
     try {
-      url = new URL(meta?.realHref || item.href || item.path, window.location.href)
-        .href;
+      if (/^https?:\/\//i.test(raw)) {
+        url = raw;
+      } else {
+        const sid = itemAccess.resolveServerId(item, preview.serverId.value);
+        const base =
+          itemAccess.resolveBaseUrl(item, sid) || dav.session.value?.baseUrl;
+        url = base
+          ? platform.resolveDavUrl(base, item.path)
+          : new URL(raw, window.location.href).href;
+      }
     } catch {
       /* keep raw */
     }
@@ -587,13 +777,21 @@ export function useBrowserApp(platform: Platform) {
       const parent = listingParentPath.value;
       if (parent != null) void navigate(parent);
     },
+    goBack: () => {
+      void onHistoryBack();
+    },
+    goForward: () => {
+      void onHistoryForward();
+    },
     getFocusCtx: () => {
       if (dualPane.value && focusedPane.value === 'b') {
         return {
           selection: secondarySelection,
           items: secondaryListingItems,
           serverId: secondaryServerId.value,
-          onSelDelete: onSecondarySelDelete,
+          onSelDelete: async () => {
+            await onSecondarySelDelete();
+          },
           refresh: () => secondary.reload(),
           beforeSelect: () => claimPaneSelection('b'),
         };
@@ -656,9 +854,50 @@ export function useBrowserApp(platform: Platform) {
     void itemExtras.requestProperties(item, { serverLabel });
   }
 
-  function onPreviewNavigate(item: DavResource) {
-    preview.show(item);
+  /** Selection toolbar / context menu → single or aggregate properties sheet. */
+  function requestSelectionProperties(pane: 'a' | 'b' = 'a') {
+    const list =
+      pane === 'b'
+        ? secondarySelection.selectedItems(secondaryListingItems.value)
+        : selection.selectedItems(listingItems.value);
+    if (!list.length) return;
+    const sid =
+      pane === 'b'
+        ? secondaryServerId.value || servers.activeId.value
+        : servers.activeId.value;
+    const serverLabel =
+      (sid
+        ? servers.servers.value.find((s) => s.id === sid)?.label
+        : null) ||
+      servers.active.value?.label ||
+      null;
+    void itemExtras.requestPropertiesMany(list, { serverLabel });
   }
+
+  function onPreviewNavigate(item: DavResource) {
+    preview.show(item, preview.serverId.value);
+  }
+
+  const previewClient = computed(() => {
+    const item = preview.item.value;
+    const sid = item
+      ? itemAccess.resolveServerId(item, preview.serverId.value)
+      : preview.serverId.value;
+    const connected = itemAccess.getConnectedClient(sid);
+    if (connected) return connected;
+    // Never serve the active/left client for an item we know belongs elsewhere
+    // (cross-server copy → preview 404 on the wrong host).
+    if (sid && sid !== servers.activeId.value) return null;
+    return dav.session.value?.client ?? null;
+  });
+
+  const previewListingItems = computed(() => {
+    const sid = preview.serverId.value;
+    if (sid && sid === secondaryServerId.value) {
+      return secondaryListingItems.value;
+    }
+    return listingItems.value;
+  });
 
   /** Confirms discarding unsaved changes before closing the text editor. */
   async function onEditorClose() {
@@ -687,6 +926,7 @@ export function useBrowserApp(platform: Platform) {
     accountDisplayName,
     accountHostLine,
     canLogout,
+    canAddServer,
     onAccountLogout,
     sessionRestoring,
     dav,
@@ -747,6 +987,7 @@ export function useBrowserApp(platform: Platform) {
     transferPlan,
     uploads,
     downloads,
+    crossServerXfers,
     osDropHover: osFileDrop.dragging,
     listingItems,
     listingParentPath,
@@ -755,6 +996,8 @@ export function useBrowserApp(platform: Platform) {
     selectionHasFiles,
     treeRoots,
     previewBlobLoader: archiveIntegration.previewBlobLoader,
+    previewClient,
+    previewListingItems,
     marquee,
     drag,
     navigate,
@@ -769,6 +1012,7 @@ export function useBrowserApp(platform: Platform) {
     onActivateServer: activateServerOnLeft,
     onRemoveServer,
     openPin,
+    openTransferDest,
     openSettings,
     closeOverlay,
     settingsCategory,
@@ -794,6 +1038,7 @@ export function useBrowserApp(platform: Platform) {
     downloadItemAny: archiveIntegration.downloadItemAny,
     downloadItemsAny: archiveIntegration.downloadItemsAny,
     openPreviewLocal: archiveIntegration.openPreviewLocal,
+    openInBrowser: archiveIntegration.openInBrowser,
     onPreviewNavigate,
     onUpload,
     onUploadPickFiles,
@@ -803,6 +1048,12 @@ export function useBrowserApp(platform: Platform) {
     onSelDownload: fileActions.onSelDownload,
     onOpenSearch,
     onHome,
+    onHistoryBack,
+    onHistoryForward,
+    canHistoryBackA,
+    canHistoryForwardA,
+    canHistoryBackB,
+    canHistoryForwardB,
     showQr,
     closeQr,
     qr,
@@ -815,6 +1066,7 @@ export function useBrowserApp(platform: Platform) {
     onSetOpacity,
     applyPreset: palette.applyPreset,
     appPrefs,
+    serverHealth,
     pins,
     itemTags,
     tagBrowse,
@@ -823,6 +1075,7 @@ export function useBrowserApp(platform: Platform) {
     importSettings,
     folderProps: itemExtras.folderProps,
     requestProperties,
+    requestSelectionProperties,
     closeProperties: itemExtras.closeProperties,
     requestEdit: itemExtras.requestEdit,
     textEditor,

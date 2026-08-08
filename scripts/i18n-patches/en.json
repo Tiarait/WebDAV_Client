@@ -1,12 +1,20 @@
 {
+  "Archive is damaged or not a valid GZIP file.": "Archive is damaged or not a valid GZIP file.",
   "Archive is damaged or not a valid ZIP file.": "Archive is damaged or not a valid ZIP file.",
+  "Compression": "Compression",
+  "Compression ratio": "Compression ratio",
+  "Contents": "Contents",
+  "Contents of this GZIP file cannot be previewed in the app. Download the file to open it.": "Contents of this GZIP file cannot be previewed in the app. Download the file to open it.",
   "Discard": "Discard",
   "Discard unsaved changes?": "Discard unsaved changes?",
   "Failed to read archive.": "Failed to read archive.",
   "File not found in archive.": "File not found in archive.",
-  "Pasted %d items": "Pasted %d items",
+  "Note": "Note",
   "Pasted “%s”": "Pasted “%s”",
+  "Pasted %d items": "Pasted %d items",
   "Source": "Source",
+  "This archive format cannot be browsed in the app. Download the file to open it.": "This archive format cannot be browsed in the app. Download the file to open it.",
   "This archive is password-protected.": "This archive is password-protected.",
+  "Uncompressed size": "Uncompressed size",
   "Unsaved changes": "Unsaved changes"
 }

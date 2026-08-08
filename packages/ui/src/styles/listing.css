@@ -734,6 +734,62 @@ body.wd-selection-drag {
   display: block;
   pointer-events: none;
 }
+
+.listing-thumb.is-video-poster {
+  background: #0a0a0a;
+}
+
+.listing-video-poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0a;
+  pointer-events: none;
+}
+
+/* Dim frame/cover + play so media thumbs aren’t confused with photos. */
+.listing-thumb.is-media-thumb .listing-thumb-img {
+  filter: brightness(0.72);
+}
+
+.listing-media-play-badge {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgb(0 0 0 / 22%);
+}
+
+.listing-media-play-badge .listing-video-play {
+  border-color: transparent transparent transparent #f4f4f4;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 55%));
+}
+
+.listing-video-play {
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  border-style: solid;
+  border-width: 9px 0 9px 15px;
+  border-color: transparent transparent transparent color-mix(in srgb, #e8e8e8 82%, #888);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+}
+
+.listing-thumb.size-S .listing-video-play {
+  border-width: 6px 0 6px 10px;
+  margin-left: 2px;
+}
+
+.listing-thumb.size-XL .listing-video-play {
+  border-width: 12px 0 12px 20px;
+  margin-left: 4px;
+}
+
 .listing-thumb-spinner {
   position: absolute;
   width: 22px;

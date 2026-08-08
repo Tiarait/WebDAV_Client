@@ -29,7 +29,9 @@
     "allow-write-put-stream-chunk",
     "allow-finish-put-stream",
     "allow-cancel-put-stream",
+    "allow-cancel-native-transfer",
     "allow-upload-path-put",
-    "allow-expand-upload-paths"
+    "allow-expand-upload-paths",
+    "allow-pick-upload-paths"
   ]
 }

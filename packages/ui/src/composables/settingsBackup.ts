@@ -1,11 +1,18 @@
 import type { SecureStore } from '@webdav-client/platform-api';
 import type { AppPrefs, FileOpenAction } from './useAppPrefs.js';
+import { normalizeLimitPrefs } from './useAppPrefs.js';
+import { normalizeDateTimeFormatPrefs } from '../format/dateTimePrefs.js';
+import { createId } from '../id.js';
 import type { SortDir, SortOrder } from './useListingSort.js';
 import {
   BUILTIN_SERVER_ID,
   type ServerRecord,
 } from './useServersRegistry.js';
 import { isServerColor, nextFreeServerColor, type ServerColor } from './serverColors.js';
+import {
+  isFolderArchiveAdapter,
+  isServerKind,
+} from '../dav/folderArchive.js';
 import type { ViewMode, ViewSize } from '../browser/viewMode.js';
 import { COLOR_KEYS, LS_OPACITY, saveCustomColors } from '../palette/dom.js';
 import type {
@@ -26,6 +33,8 @@ export interface SettingsBackupServer {
   color?: string;
   password?: string;
   lastPath?: string;
+  kind?: string;
+  folderArchive?: string | null;
 }
 
 export interface SettingsBackup {
@@ -165,6 +174,8 @@ export function buildSettingsBackup(input: {
       };
       if (s.color) out.color = s.color;
       if (s.lastPath) out.lastPath = s.lastPath;
+      if (s.kind) out.kind = s.kind;
+      if (s.folderArchive !== undefined) out.folderArchive = s.folderArchive;
       if (input.includePasswords && s.password) out.password = s.password;
       return out;
     }),
@@ -199,6 +210,7 @@ export function parseSettingsBackup(raw: unknown): SettingsBackup {
 
   if (o.prefs && typeof o.prefs === 'object') {
     const p = o.prefs as Partial<AppPrefs>;
+    const dt = normalizeDateTimeFormatPrefs(p);
     backup.prefs = {
       fileOpenAction: isFileOpenAction(p.fileOpenAction)
         ? p.fileOpenAction
@@ -206,7 +218,15 @@ export function parseSettingsBackup(raw: unknown): SettingsBackup {
       doubleClickToOpen: !!p.doubleClickToOpen,
       renameOnNameClick: !!p.renameOnNameClick,
       mediumSizePreviews: !!p.mediumSizePreviews,
+      showListingBack:
+        p.showListingBack === undefined ? true : !!p.showListingBack,
       dualPane: !!p.dualPane,
+      serverHealthCheck:
+        p.serverHealthCheck === undefined ? false : !!p.serverHealthCheck,
+      dateFormat: dt.dateFormat,
+      timeFormat: dt.timeFormat,
+      relativeDates: dt.relativeDates,
+      limits: normalizeLimitPrefs(p.limits),
     };
   }
 
@@ -265,7 +285,7 @@ export function parseSettingsBackup(raw: unknown): SettingsBackup {
       })
       .map((s) => {
         const id =
-          typeof s.id === 'string' && s.id ? s.id : crypto.randomUUID();
+          typeof s.id === 'string' && s.id ? s.id : createId();
         const url = String(s.url).trim();
         const rec: SettingsBackupServer = {
           id,
@@ -284,6 +304,11 @@ export function parseSettingsBackup(raw: unknown): SettingsBackup {
         }
         if (typeof s.color === 'string' && s.color) {
           rec.color = s.color;
+        }
+        if (isServerKind(s.kind)) rec.kind = s.kind;
+        if (s.folderArchive === null) rec.folderArchive = null;
+        else if (isFolderArchiveAdapter(s.folderArchive)) {
+          rec.folderArchive = s.folderArchive;
         }
         return rec;
       });
@@ -398,6 +423,13 @@ export async function applySettingsBackup(
         user: s.user,
         label: s.label,
         color,
+        kind: isServerKind(s.kind) ? s.kind : undefined,
+        folderArchive:
+          s.folderArchive === null
+            ? null
+            : isFolderArchiveAdapter(s.folderArchive)
+              ? s.folderArchive
+              : undefined,
       });
     }
     localStorage.setItem('wd_servers', JSON.stringify(meta));

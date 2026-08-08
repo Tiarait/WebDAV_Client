@@ -1,10 +1,13 @@
 import { nextTick, onUnmounted, ref, watch, type Ref } from 'vue';
+import { bindBackdropDismiss } from '../browser/dismissOutside.js';
+import { createBodyDialogHold } from '../dialogs/bodyDialogClass.js';
 
 const CLOSE_MS = 320;
 
 /**
  * Pred sheet open/close: mount → double-rAF add `*-visible`, close → `*-closing` then emit.
  * Outside close: click on `.bg` (blurred backdrop), same as pred move/info/preview sheets.
+ * Text-selection that starts inside the sheet and ends on `.bg` does not close.
  */
 export function useSheetMotion(opts: {
   open: Ref<boolean> | (() => boolean);
@@ -15,21 +18,18 @@ export function useSheetMotion(opts: {
   const mounted = ref(false);
   const visible = ref(false);
   const closing = ref(false);
+  const bodyDialog = createBodyDialogHold();
+
+  const bgDismiss = bindBackdropDismiss(
+    () => document.querySelector('.bg'),
+    () => {
+      if (!readOpen() || !mounted.value || closing.value) return;
+      void requestClose();
+    },
+  );
 
   function readOpen(): boolean {
     return typeof opts.open === 'function' ? opts.open() : opts.open.value;
-  }
-
-  function onBgClick() {
-    if (!readOpen() || !mounted.value || closing.value) return;
-    void requestClose();
-  }
-
-  function bindBg(on: boolean) {
-    const bg = document.querySelector('.bg');
-    if (!bg) return;
-    if (on) bg.addEventListener('click', onBgClick);
-    else bg.removeEventListener('click', onBgClick);
   }
 
   watch(
@@ -39,8 +39,8 @@ export function useSheetMotion(opts: {
         closing.value = false;
         mounted.value = true;
         visible.value = false;
-        document.body.classList.add('dialog');
-        bindBg(true);
+        bodyDialog.take();
+        bgDismiss.bind();
         await nextTick();
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -48,18 +48,18 @@ export function useSheetMotion(opts: {
           });
         });
       } else {
-        bindBg(false);
+        bgDismiss.unbind();
         visible.value = false;
         closing.value = false;
         mounted.value = false;
-        document.body.classList.remove('dialog');
+        bodyDialog.drop();
       }
     },
   );
 
   onUnmounted(() => {
-    bindBg(false);
-    document.body.classList.remove('dialog');
+    bgDismiss.unbind();
+    bodyDialog.drop();
   });
 
   async function requestClose() {
@@ -69,11 +69,12 @@ export function useSheetMotion(opts: {
     }
     visible.value = false;
     closing.value = true;
-    bindBg(false);
+    bgDismiss.unbind();
     await new Promise((r) => setTimeout(r, CLOSE_MS));
     mounted.value = false;
     closing.value = false;
-    document.body.classList.remove('dialog');
+    // open→false watch also drops; drop here if parent delays clearing `open`.
+    bodyDialog.drop();
     opts.onRequestClose();
   }
 

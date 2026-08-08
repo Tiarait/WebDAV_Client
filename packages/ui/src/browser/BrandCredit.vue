@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { t, useI18n } from '../i18n/index.js';
-import { brandingKey } from '../composables/brandingKey.js';
+import { brandingKey, openAboutKey } from '../composables/brandingKey.js';
+import appIconUrl from '../assets/brand/app-icon.png';
 
 withDefaults(
   defineProps<{
@@ -13,6 +14,21 @@ withDefaults(
 
 const { locale } = useI18n();
 const brand = inject(brandingKey, null);
+const openAbout = inject(openAboutKey, null);
+
+/** Alternate between author mark and app icon. */
+const showAppIcon = ref(false);
+let flipTimer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  flipTimer = setInterval(() => {
+    showAppIcon.value = !showAppIcon.value;
+  }, 4200);
+});
+
+onUnmounted(() => {
+  if (flipTimer) clearInterval(flipTimer);
+});
 
 const versionLabel = computed(() =>
   brand?.appVersion ? `v${brand.appVersion}` : '',
@@ -24,14 +40,18 @@ const railTitle = computed(() => {
   return brand.authorLabel || brand.appName;
 });
 
-async function openSite(e: MouseEvent) {
+function onCreditActivate(e: MouseEvent) {
   e.preventDefault();
-  if (!brand?.authorUrl) return;
-  await brand.openExternal(brand.authorUrl);
+  if (openAbout) {
+    openAbout();
+    return;
+  }
+  if (brand?.authorUrl) void brand.openExternal(brand.authorUrl);
 }
 
 async function openMail(e: MouseEvent) {
   e.preventDefault();
+  e.stopPropagation();
   if (!brand?.feedbackEmail) return;
   await brand.openExternal(`mailto:${brand.feedbackEmail}`);
 }
@@ -41,29 +61,35 @@ async function openMail(e: MouseEvent) {
   <div
     v-if="brand"
     class="wd-brand-credit"
-    :class="`wd-brand-credit--${variant}`"
+    :class="[`wd-brand-credit--${variant}`, { 'is-icon': showAppIcon }]"
     :data-i18n="locale"
   >
     <template v-if="variant === 'rail'">
-      <a
+      <button
+        type="button"
         class="wd-brand-credit-mark"
-        :href="brand.authorUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        :title="brand.appName"
-        :aria-label="brand.appName"
-        @click="openSite"
+        :title="t('About')"
+        :aria-label="t('About %s', brand.appName)"
+        @click="onCreditActivate"
       >
-        <span class="wd-brand-credit-mark-letter" aria-hidden="true">T</span>
-      </a>
+        <span class="wd-brand-credit-mark-faces" aria-hidden="true">
+          <span class="wd-brand-credit-mark-face wd-brand-credit-mark-letter">T</span>
+          <img
+            class="wd-brand-credit-mark-face wd-brand-credit-mark-icon"
+            :src="appIconUrl"
+            alt=""
+            width="36"
+            height="36"
+            decoding="async"
+          />
+        </span>
+      </button>
       <div class="wd-brand-credit-rail-text">
-        <a
+        <button
+          type="button"
           class="wd-brand-credit-link wd-brand-credit-rail-name"
-          :href="brand.authorUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          @click="openSite"
-        >{{ railTitle }}</a>
+          @click="onCreditActivate"
+        >{{ railTitle }}</button>
         <span v-if="versionLabel" class="wd-brand-credit-rail-meta">{{
           versionLabel
         }}</span>
@@ -77,19 +103,29 @@ async function openMail(e: MouseEvent) {
     </template>
     <template v-else>
       <!-- Lives on .connect-stage, behind/under the card — not inside the form -->
-      <span class="wd-brand-credit-stage-line">
+      <button
+        type="button"
+        class="wd-brand-credit-stage-line"
+        :aria-label="t('About %s', brand.appName)"
+        @click="onCreditActivate"
+      >
+        <span class="wd-brand-credit-stage-faces" aria-hidden="true">
+          <img
+            class="wd-brand-credit-stage-icon"
+            :class="{ active: showAppIcon }"
+            :src="appIconUrl"
+            alt=""
+            width="18"
+            height="18"
+            decoding="async"
+          />
+        </span>
         <template v-if="versionLabel"
           ><span class="wd-brand-credit-stage-ver">{{ versionLabel }}</span
           ><span class="wd-brand-credit-stage-dot" aria-hidden="true">·</span></template
         >
-        <a
-          class="wd-brand-credit-link"
-          :href="brand.authorUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          @click="openSite"
-        >{{ brand.authorLabel }}</a>
-      </span>
+        <span class="wd-brand-credit-link">{{ brand.authorLabel }}</span>
+      </button>
     </template>
   </div>
 </template>

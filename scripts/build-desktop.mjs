@@ -199,7 +199,6 @@ if ((deps.status ?? 1) !== 0) {
 }
 
 console.log(`$ npx ${tauriArgs.join(' ')}\n`)
-
 const result = spawnSync('npx', tauriArgs, {
   cwd: desktopDir,
   stdio: 'inherit',

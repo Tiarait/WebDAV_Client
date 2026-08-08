@@ -17,6 +17,8 @@ const { locale } = useI18n();
 const pins = inject(pinsKey, null);
 const itemTags = inject(itemTagsKey, null);
 
+const openExternalLabel = computed(() => t('Open in browser'));
+
 const props = defineProps<{
   item: DavResource;
   selected?: boolean;
@@ -24,11 +26,14 @@ const props = defineProps<{
   readOnly?: boolean;
   /** Hide the ⋮ button (context menu via openAt only). */
   hideTrigger?: boolean;
+  /** Server supports GET folder as ZIP — show Download on directories. */
+  canFolderZip?: boolean;
 }>();
 
 const emit = defineEmits<{
   open: [item: DavResource];
   previewOpen: [item: DavResource];
+  openExternal: [item: DavResource];
   download: [item: DavResource];
   delete: [item: DavResource];
   rename: [item: DavResource];
@@ -55,7 +60,13 @@ const canCut = computed(() => !props.readOnly && canMethod('MOVE'));
 const canDelete = computed(() => !props.readOnly && canMethod('DELETE'));
 const canMove = computed(() => !props.readOnly && canMethod('MOVE'));
 const hasToolbar = computed(
-  () => !props.item.isDir || canRename.value || canCopy.value || canCut.value || canDelete.value,
+  () =>
+    !props.item.isDir ||
+    !!props.canFolderZip ||
+    canRename.value ||
+    canCopy.value ||
+    canCut.value ||
+    canDelete.value,
 );
 
 const pinned = computed(
@@ -194,12 +205,12 @@ function onOpenClick() {
         <li v-if="hasToolbar" class="menu-toolbar">
           <div class="menu-toolbar-inner">
             <button
-              v-if="!item.isDir"
+              v-if="!item.isDir || canFolderZip"
               type="button"
               class="menu-toolbar-btn"
               data-icon="download"
-              :aria-label="t('Download')"
-              :title="t('Download')"
+              :aria-label="item.isDir ? t('Download as ZIP') : t('Download')"
+              :title="item.isDir ? t('Download as ZIP') : t('Download')"
               @click="act(() => emit('download', props.item))"
             />
             <button
@@ -244,6 +255,14 @@ function onOpenClick() {
 
         <li data-icon="open-file" tabindex="0" @click="act(onOpenClick)">
           {{ t('Open') }}
+        </li>
+        <li
+          v-if="!item.isDir && !readOnly"
+          data-icon="open-file"
+          tabindex="0"
+          @click="act(() => emit('openExternal', props.item))"
+        >
+          {{ openExternalLabel }}
         </li>
         <li
           v-if="editable"
