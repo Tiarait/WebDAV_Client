@@ -1,6 +1,7 @@
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Tiarait/WebDAV_Client)
+[![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner2-direct.svg)](https://vshymanskyy.github.io/StandWithUkraine/)
+[![Issues][issues-shield]][issues-url] [![Version][version-shield]][version-url] [![LinkedIn][linkedin-shield]][linkedin-url] [![DeepWiki][deepwiki-shield]][deepwiki-url]
 
-# WebDAV Client
+# [WebDAV Client](https://tiarait.github.io/WebDAV_Client-Intro/)
 
 A cross-platform WebDAV client for the web and desktop.
 
@@ -180,3 +181,17 @@ The next major feature planned is file synchronization for the desktop app.
 ## License
 
 [Apache-2.0](./LICENSE)
+
+
+[linkedin-url]: https://linkedin.com/in/tiarait
+[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
+[issues-shield]: https://img.shields.io/github/issues/Tiarait/WebDAV_Client.svg?style=for-the-badge
+[issues-url]: https://github.com/Tiarait/WebDAV_Client/issues
+[version-url]: https://github.com/Tiarait/WebDAV_Client/releases
+[version-shield]: https://img.shields.io/badge/Version-0.3.0-blue?style=for-the-badge
+
+
+[deepwiki-url]: https://deepwiki.com/Tiarait/WebDAV_Client
+[deepwiki-shield]: https://img.shields.io/badge/ASK-DeepWiki-blue?style=for-the-badge
+
+
